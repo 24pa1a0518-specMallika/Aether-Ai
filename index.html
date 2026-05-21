@@ -1,0 +1,1101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aether AI | Your AI-Powered Study Workspace</title>
+    <!-- Google Fonts: Oswald for Headings, Open Sans for Body -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,300..800;1,300..800&family=Oswald:wght@200..700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- App Container -->
+    <div id="app-container">
+
+        <!-- ==================== VIEW 1: LANDING PAGE ==================== -->
+        <div id="landing-view" class="app-view active">
+            <!-- Navbar -->
+            <nav class="navbar">
+                <div class="nav-container">
+                    <a href="#" class="logo" id="nav-logo">
+                        <span class="logo-icon"></span>
+                        Aether <span class="logo-highlight">AI</span>
+                    </a>
+                    <ul class="nav-links">
+                        <li><a href="#features-section">Features</a></li>
+                        <li><a href="#preview-section">Preview</a></li>
+                        <li><a href="#testimonials-section">Reviews</a></li>
+                        <li><a href="#pricing-section">Pricing</a></li>
+                        <li><a href="#faq-section">FAQ</a></li>
+                    </ul>
+                    <div class="nav-ctas">
+                        <button class="btn btn-secondary btn-signin" id="nav-signin-btn">Sign In</button>
+                        <button class="btn btn-primary btn-getstarted" id="nav-getstarted-btn">Get Started</button>
+                    </div>
+                    <button class="mobile-menu-toggle" id="mobile-toggle" aria-label="Toggle Menu">
+                        <i data-lucide="menu"></i>
+                    </button>
+                </div>
+            </nav>
+
+            <!-- Hero Section -->
+            <header class="hero-section" id="hero-section">
+                <div class="grid-background"></div>
+                <div class="hero-container">
+                    <div class="badge-container">
+                        <span class="hero-badge">
+                            <i data-lucide="sparkles"></i> Next-Gen AI Learning Platform
+                        </span>
+                    </div>
+                    <h1 class="hero-title">Your AI-Powered <br><span class="gradient-text">Study Workspace</span></h1>
+                    <p class="hero-subtitle">Summarize notes, generate quizzes, create flashcards, and study smarter with AI. All in one minimal workspace.</p>
+                    <div class="hero-actions">
+                        <button class="btn btn-primary btn-large" id="hero-get-started">
+                            Get Started Free <i data-lucide="arrow-right"></i>
+                        </button>
+                        <button class="btn btn-outline btn-large" id="hero-watch-demo">
+                            <i data-lucide="play"></i> Watch Demo
+                        </button>
+                    </div>
+                    <!-- Small interactive feature tabs under hero -->
+                    <div class="hero-features-preview">
+                        <div class="h-feat-badge"><i data-lucide="check-circle-2"></i> No credit card required</div>
+                        <div class="h-feat-badge"><i data-lucide="shield-check"></i> Free 10,000 AI credits</div>
+                        <div class="h-feat-badge"><i data-lucide="zap"></i> Instantly parse PDFs</div>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Interactive Demo Dashboard Preview -->
+            <section class="preview-section" id="preview-section">
+                <div class="container">
+                    <div class="section-header">
+                        <span class="section-tag">Interactive Preview</span>
+                        <h2 class="section-title">Designed for Focus</h2>
+                        <p class="section-description">Take a peek at the modular study dashboard. Upload a document, chat, and learn.</p>
+                    </div>
+                    <div class="preview-mockup-wrapper">
+                        <div class="preview-mockup-frame">
+                            <div class="mockup-header">
+                                <div class="mockup-dots">
+                                    <span class="dot red"></span>
+                                    <span class="dot yellow"></span>
+                                    <span class="dot green"></span>
+                                </div>
+                                <div class="mockup-tab active"><i data-lucide="layout-dashboard"></i> workspace.aether.ai</div>
+                            </div>
+                            <div class="mockup-body">
+                                <div class="mockup-sidebar">
+                                    <div class="mockup-logo"><span class="logo-icon-sm"></span> Aether</div>
+                                    <div class="mockup-nav-item active"><i data-lucide="message-square"></i> Chat Tutor</div>
+                                    <div class="mockup-nav-item"><i data-lucide="file-text"></i> Summarizer</div>
+                                    <div class="mockup-nav-item"><i data-lucide="help-circle"></i> Quizzes</div>
+                                    <div class="mockup-nav-item"><i data-lucide="layers"></i> Flashcards</div>
+                                    <div class="mockup-nav-item"><i data-lucide="bar-chart-2"></i> Analytics</div>
+                                </div>
+                                <div class="mockup-content">
+                                    <div class="mockup-workspace-header">
+                                        <div class="mockup-title">Biology Unit 2 - Mitosis.pdf</div>
+                                        <div class="mockup-badge">AI Chat active</div>
+                                    </div>
+                                    <div class="mockup-chat">
+                                        <div class="mockup-msg bot">
+                                            <div class="mockup-avatar"><i data-lucide="bot"></i></div>
+                                            <div class="mockup-msg-bubble">I've processed your PDF on Cell Division. You have 3 flashcards ready and a 5-question quiz generated. What would you like to review?</div>
+                                        </div>
+                                        <div class="mockup-msg user">
+                                            <div class="mockup-avatar user-av"><i data-lucide="user"></i></div>
+                                            <div class="mockup-msg-bubble">Explain the difference between mitosis and meiosis.</div>
+                                        </div>
+                                        <div class="mockup-msg bot">
+                                            <div class="mockup-avatar"><i data-lucide="bot"></i></div>
+                                            <div class="mockup-msg-bubble">
+                                                <strong>Mitosis</strong> produces two genetically identical diploid somatic cells. <br>
+                                                <strong>Meiosis</strong> produces four genetically unique haploid gametes (sperm/egg).
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Features Section -->
+            <section class="features-section" id="features-section">
+                <div class="container">
+                    <div class="section-header">
+                        <span class="section-tag">Supercharge Your Study Session</span>
+                        <h2 class="section-title">The Complete AI Toolkit</h2>
+                        <p class="section-description">Aether AI puts world-class cognitive tools directly inside your study workspace.</p>
+                    </div>
+                    <div class="features-grid">
+                        <div class="feature-card">
+                            <div class="feature-icon"><i data-lucide="file-text"></i></div>
+                            <h3 class="feature-title">AI Notes Summarizer</h3>
+                            <p class="feature-text">Turn dense textbooks, lecture notes, or syllabus PDFs into clear, structured summaries instantly.</p>
+                            <span class="feature-link" data-target="summarizer">Try Summarizer <i data-lucide="arrow-right"></i></span>
+                        </div>
+                        <div class="feature-card">
+                            <div class="feature-icon"><i data-lucide="help-circle"></i></div>
+                            <h3 class="feature-title">Quiz Generator</h3>
+                            <p class="feature-text">Create adaptive multiple-choice tests, short answers, or true/false quizzes based on your documents.</p>
+                            <span class="feature-link" data-target="quiz">Generate Quiz <i data-lucide="arrow-right"></i></span>
+                        </div>
+                        <div class="feature-card">
+                            <div class="feature-icon"><i data-lucide="layers"></i></div>
+                            <h3 class="feature-title">Smart Flashcards</h3>
+                            <p class="feature-text">Generate ready-to-study decks with active recall definitions. Study using our spaced repetition layout.</p>
+                            <span class="feature-link" data-target="flashcards">Review Cards <i data-lucide="arrow-right"></i></span>
+                        </div>
+                        <div class="feature-card">
+                            <div class="feature-icon"><i data-lucide="message-square"></i></div>
+                            <h3 class="feature-title">AI Tutor Chat</h3>
+                            <p class="feature-text">Discuss complex concepts, clarify doubts, and ask follow-up questions to an agent tailored to your syllabus.</p>
+                            <span class="feature-link" data-target="chat">Ask AI Tutor <i data-lucide="arrow-right"></i></span>
+                        </div>
+                        <div class="feature-card">
+                            <div class="feature-icon"><i data-lucide="bar-chart-2"></i></div>
+                            <h3 class="feature-title">Study Analytics</h3>
+                            <p class="feature-text">Track your progress, quiz scores, and subject mastery over time using beautiful data visualizations.</p>
+                            <span class="feature-link" data-target="analytics">View Stats <i data-lucide="arrow-right"></i></span>
+                        </div>
+                        <div class="feature-card highlight-card">
+                            <div class="feature-icon"><i data-lucide="zap"></i></div>
+                            <h3 class="feature-title">Instant OCR & Parse</h3>
+                            <p class="feature-text">Upload scanned textbooks, handwritten notes, or images. Aether scans and extracts text with absolute precision.</p>
+                            <span class="feature-link" id="hl-card-cta">Get Started <i data-lucide="arrow-right"></i></span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Testimonials Section -->
+            <section class="testimonials-section" id="testimonials-section">
+                <div class="container">
+                    <div class="section-header">
+                        <span class="section-tag">Loved By Students</span>
+                        <h2 class="section-title">What Our Learners Say</h2>
+                        <p class="section-description">Thousands of students and lifelong learners are already acing exams with Aether.</p>
+                    </div>
+                    <div class="testimonials-grid">
+                        <div class="testimonial-card">
+                            <div class="t-rating"><i data-lucide="star"></i><i data-lucide="star"></i><i data-lucide="star"></i><i data-lucide="star"></i><i data-lucide="star"></i></div>
+                            <p class="t-text">"Aether AI completely changed how I study. I upload my lecture slides, and the AI Tutor explains the hardest parts. I went from a C+ to an A- in Biochemistry!"</p>
+                            <div class="t-user">
+                                <div class="t-avatar" style="background-color: #60A5FA;">SM</div>
+                                <div class="t-user-info">
+                                    <h4 class="t-name">Sarah Mitchell</h4>
+                                    <p class="t-meta">Pre-Med Student, Columbia</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="testimonial-card">
+                            <div class="t-rating"><i data-lucide="star"></i><i data-lucide="star"></i><i data-lucide="star"></i><i data-lucide="star"></i><i data-lucide="star"></i></div>
+                            <p class="t-text">"The flashcard generator is a lifesaver. It creates cards automatically from my readings. The spaced repetition layout actually makes them stick in my memory."</p>
+                            <div class="t-user">
+                                <div class="t-avatar" style="background-color: #34D399;">DK</div>
+                                <div class="t-user-info">
+                                    <h4 class="t-name">Devon King</h4>
+                                    <p class="t-meta">Computer Science, Stanford</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="testimonial-card">
+                            <div class="t-rating"><i data-lucide="star"></i><i data-lucide="star"></i><i data-lucide="star"></i><i data-lucide="star"></i><i data-lucide="star"></i></div>
+                            <p class="t-text">"As a part-time student working a full-time job, I have limited time. Aether summarizes chapters perfectly so I can review concepts while on my commute."</p>
+                            <div class="t-user">
+                                <div class="t-avatar" style="background-color: #A78BFA;">HL</div>
+                                <div class="t-user-info">
+                                    <h4 class="t-name">Helena Lin</h4>
+                                    <p class="t-meta">MBA Candidate, NYU Stern</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Pricing Section -->
+            <section class="pricing-section" id="pricing-section">
+                <div class="container">
+                    <div class="section-header">
+                        <span class="section-tag">Simple & Transparent</span>
+                        <h2 class="section-title">Plans That Grow With You</h2>
+                        <div class="pricing-toggle-wrapper">
+                            <span class="toggle-label active" id="monthly-label">Monthly</span>
+                            <label class="switch">
+                                <input type="checkbox" id="pricing-toggle">
+                                <span class="slider round"></span>
+                            </label>
+                            <span class="toggle-label" id="yearly-label">Yearly <span class="save-badge">Save 20%</span></span>
+                        </div>
+                    </div>
+                    <div class="pricing-grid">
+                        <!-- Free Plan -->
+                        <div class="pricing-card">
+                            <div class="pricing-header">
+                                <h3 class="p-tier-name">Free Learner</h3>
+                                <p class="p-tier-desc">Perfect for testing Aether AI tools.</p>
+                                <div class="p-price-container">
+                                    <span class="p-currency">$</span>
+                                    <span class="p-amount" id="price-free">0</span>
+                                    <span class="p-period">/month</span>
+                                </div>
+                            </div>
+                            <div class="pricing-divider"></div>
+                            <ul class="pricing-features">
+                                <li><i data-lucide="check" class="feat-check"></i> 5 PDF uploads / month</li>
+                                <li><i data-lucide="check" class="feat-check"></i> 10,000 AI tokens / month</li>
+                                <li><i data-lucide="check" class="feat-check"></i> Basic Summaries & Flashcards</li>
+                                <li><i data-lucide="check" class="feat-check"></i> Interactive Quiz Mode</li>
+                                <li class="disabled"><i data-lucide="x" class="feat-x"></i> High-volume OCR parsing</li>
+                                <li class="disabled"><i data-lucide="x" class="feat-x"></i> Priority AI speeds</li>
+                            </ul>
+                            <button class="btn btn-outline p-btn" id="pricing-free-cta">Get Started Free</button>
+                        </div>
+                        <!-- Premium Plan -->
+                        <div class="pricing-card featured">
+                            <div class="popular-badge">Most Popular</div>
+                            <div class="pricing-header">
+                                <h3 class="p-tier-name">Aether Pro</h3>
+                                <p class="p-tier-desc">For serious students aiming for top marks.</p>
+                                <div class="p-price-container">
+                                    <span class="p-currency">$</span>
+                                    <span class="p-amount" id="price-pro">9</span>
+                                    <span class="p-period" id="period-pro">/month</span>
+                                </div>
+                            </div>
+                            <div class="pricing-divider"></div>
+                            <ul class="pricing-features">
+                                <li><i data-lucide="check" class="feat-check"></i> Unlimited PDF uploads</li>
+                                <li><i data-lucide="check" class="feat-check"></i> 500,000 AI tokens / month</li>
+                                <li><i data-lucide="check" class="feat-check"></i> Advanced tutor modes (GPT-4o/Claude)</li>
+                                <li><i data-lucide="check" class="feat-check"></i> Unlimited Flashcard Decks</li>
+                                <li><i data-lucide="check" class="feat-check"></i> Advanced Study Analytics</li>
+                                <li><i data-lucide="check" class="feat-check"></i> Priority Server & OCR access</li>
+                            </ul>
+                            <button class="btn btn-primary p-btn" id="pricing-pro-cta">Upgrade to Pro</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- FAQ Section -->
+            <section class="faq-section" id="faq-section">
+                <div class="container">
+                    <div class="section-header">
+                        <span class="section-tag">Got Questions?</span>
+                        <h2 class="section-title">Frequently Asked Questions</h2>
+                    </div>
+                    <div class="faq-accordion-container">
+                        <div class="faq-item">
+                            <button class="faq-question">
+                                How does Aether AI process my uploaded PDFs?
+                                <i data-lucide="plus" class="faq-icon"></i>
+                            </button>
+                            <div class="faq-answer">
+                                <p>Aether AI scans your document, reads the text structure, and indexes it securely. This allows our study AI chatbot to reference specific pages, sections, and formulas to answer your questions accurately, generate custom quizzes, and make highly targeted flashcards.</p>
+                            </div>
+                        </div>
+                        <div class="faq-item">
+                            <button class="faq-question">
+                                Can I use Aether AI for math and science formulas?
+                                <i data-lucide="plus" class="faq-icon"></i>
+                            </button>
+                            <div class="faq-answer">
+                                <p>Yes! Our AI is capable of rendering mathematical notation, explaining chemistry equations, and describing physical laws step-by-step. You can ask it to break down complex proofs or solve textbook problems.</p>
+                            </div>
+                        </div>
+                        <div class="faq-item">
+                            <button class="faq-question">
+                                What does the Free Learner tier include?
+                                <i data-lucide="plus" class="faq-icon"></i>
+                            </button>
+                            <div class="faq-answer">
+                                <p>The Free Learner tier is completely free. It gives you 10,000 tokens of AI generation per month, allows you to upload up to 5 PDFs or notes documents, and gives full access to our active recall flashcard, chat tutor, and quiz interfaces.</p>
+                            </div>
+                        </div>
+                        <div class="faq-item">
+                            <button class="faq-question">
+                                Can I cancel my subscription at any time?
+                                <i data-lucide="plus" class="faq-icon"></i>
+                            </button>
+                            <div class="faq-answer">
+                                <p>Absolutely. You can upgrade, downgrade, or cancel your Aether Pro membership at any time with a single click inside your account dashboard. You will continue to have Pro access until the end of your billing cycle.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Footer -->
+            <footer class="footer">
+                <div class="container footer-grid">
+                    <div class="footer-brand">
+                        <a href="#" class="logo">
+                            <span class="logo-icon"></span>
+                            Aether <span class="logo-highlight">AI</span>
+                        </a>
+                        <p class="footer-desc">Learn Faster. Think Smarter.<br>The ultimate AI study companion for students and lifelong learners.</p>
+                        <div class="social-icons">
+                            <a href="#" aria-label="Twitter"><i data-lucide="twitter"></i></a>
+                            <a href="#" aria-label="GitHub"><i data-lucide="github"></i></a>
+                            <a href="#" aria-label="LinkedIn"><i data-lucide="linkedin"></i></a>
+                        </div>
+                    </div>
+                    <div class="footer-links">
+                        <h4 class="footer-title">Product</h4>
+                        <ul>
+                            <li><a href="#features-section">Features</a></li>
+                            <li><a href="#preview-section">Live Mockup</a></li>
+                            <li><a href="#pricing-section">Pricing</a></li>
+                            <li><a href="#">Security</a></li>
+                        </ul>
+                    </div>
+                    <div class="footer-links">
+                        <h4 class="footer-title">Resources</h4>
+                        <ul>
+                            <li><a href="#">Study Guides</a></li>
+                            <li><a href="#">API docs</a></li>
+                            <li><a href="#">Support Center</a></li>
+                            <li><a href="#">Affiliates</a></li>
+                        </ul>
+                    </div>
+                    <div class="footer-newsletter">
+                        <h4 class="footer-title">Join our Newsletter</h4>
+                        <p>Receive modern studying tips and AI tool updates weekly.</p>
+                        <form class="newsletter-form" id="newsletter-form">
+                            <input type="email" placeholder="enter your email..." required>
+                            <button type="submit" aria-label="Subscribe"><i data-lucide="send"></i></button>
+                        </form>
+                    </div>
+                </div>
+                <div class="footer-bottom">
+                    <p>&copy; 2026 Aether AI Inc. Designed in the cloud. All rights reserved.</p>
+                </div>
+            </footer>
+        </div>
+
+        <!-- ==================== VIEW 2: AUTHENTICATION ==================== -->
+        <div id="auth-view" class="app-view hidden">
+            <div class="auth-grid-background"></div>
+            <div class="auth-card-container">
+                <button class="btn btn-ghost btn-back-home" id="auth-back-btn">
+                    <i data-lucide="arrow-left"></i> Home
+                </button>
+                <div class="auth-card">
+                    <div class="auth-header">
+                        <div class="logo">
+                            <span class="logo-icon"></span>
+                            Aether <span class="logo-highlight">AI</span>
+                        </div>
+                        <h2 class="auth-title" id="auth-title-text">Welcome Back</h2>
+                        <p class="auth-subtitle" id="auth-subtitle-text">Log in to enter your cognitive study workspace</p>
+                    </div>
+
+                    <!-- Google Authentication CTA -->
+                    <button class="btn-google-auth" id="btn-google-auth">
+                        <svg viewBox="0 0 24 24" width="20" height="20" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+                            <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+                            <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" fill="#FBBC05"/>
+                            <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" fill="#EA4335"/>
+                        </svg>
+                        Continue with Google
+                    </button>
+
+                    <div class="auth-separator">
+                        <span>or with email</span>
+                    </div>
+
+                    <!-- Regular email/password form -->
+                    <form class="auth-form" id="auth-form-el">
+                        <!-- Signup exclusive fields (Hidden during Sign-in) -->
+                        <div class="form-group signup-only hidden">
+                            <label for="signup-name">Full Name</label>
+                            <div class="input-wrapper">
+                                <i data-lucide="user"></i>
+                                <input type="text" id="signup-name" placeholder="John Doe">
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="auth-email">Email Address</label>
+                            <div class="input-wrapper">
+                                <i data-lucide="mail"></i>
+                                <input type="email" id="auth-email" placeholder="you@example.com" required>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <div class="label-row">
+                                <label for="auth-password">Password</label>
+                                <a href="#" class="forgot-pass-link signin-only">Forgot?</a>
+                            </div>
+                            <div class="input-wrapper">
+                                <i data-lucide="lock"></i>
+                                <input type="password" id="auth-password" placeholder="••••••••" required>
+                            </div>
+                        </div>
+
+                        <!-- Signup exclusive terms checkbox -->
+                        <div class="form-group checkbox-group signup-only hidden">
+                            <label class="checkbox-container">
+                                <input type="checkbox" id="signup-agree">
+                                <span class="checkmark"></span>
+                                I agree to the <a href="#">Terms</a> &amp; <a href="#">Privacy Policy</a>
+                            </label>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary btn-auth-submit" id="auth-submit-btn">
+                            Sign In
+                        </button>
+                    </form>
+
+                    <div class="auth-footer-toggle">
+                        <span id="auth-toggle-desc">Don't have an account?</span>
+                        <a href="#" id="auth-toggle-link">Sign Up</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== VIEW 3: AI DASHBOARD WORKSPACE ==================== -->
+        <div id="dashboard-view" class="app-view hidden">
+            <!-- Sidebar Navigation -->
+            <aside class="dashboard-sidebar">
+                <div class="sidebar-header">
+                    <div class="logo">
+                        <span class="logo-icon-sm"></span>
+                        Aether <span class="logo-highlight">AI</span>
+                    </div>
+                </div>
+                
+                <!-- Nav Links -->
+                <nav class="sidebar-nav">
+                    <ul>
+                        <li>
+                            <a href="#" class="sidebar-link active" data-view="chat">
+                                <i data-lucide="message-square"></i>
+                                <span>AI Tutor Chat</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="#" class="sidebar-link" data-view="summarizer">
+                                <i data-lucide="file-text"></i>
+                                <span>Notes Summarizer</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="#" class="sidebar-link" data-view="quiz">
+                                <i data-lucide="help-circle"></i>
+                                <span>Quiz Generator</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="#" class="sidebar-link" data-view="flashcards">
+                                <i data-lucide="layers"></i>
+                                <span>Smart Flashcards</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="#" class="sidebar-link" data-view="analytics">
+                                <i data-lucide="bar-chart-2"></i>
+                                <span>Study Analytics</span>
+                            </a>
+                        </li>
+                    </ul>
+                </nav>
+
+                <!-- Sidebar Footer/User Profile -->
+                <div class="sidebar-footer">
+                    <div class="user-profile-badge">
+                        <div class="user-avatar" id="user-display-avatar">AM</div>
+                        <div class="user-details">
+                            <h4 class="user-name" id="user-display-name">Alex Mercer</h4>
+                            <p class="user-email" id="user-display-email">alex@aether.ai</p>
+                        </div>
+                    </div>
+                    <button class="btn-signout" id="dashboard-signout-btn">
+                        <i data-lucide="log-out"></i> Sign Out
+                    </button>
+                </div>
+            </aside>
+
+            <!-- Dashboard Main Container -->
+            <main class="dashboard-main">
+                <!-- Top Header -->
+                <header class="dashboard-topbar">
+                    <div class="topbar-left">
+                        <div class="workspace-selector">
+                            <span class="current-workspace-name"><i data-lucide="book-open"></i> Biology 101</span>
+                            <i data-lucide="chevron-down" class="chevron"></i>
+                        </div>
+                    </div>
+                    <div class="topbar-right">
+                        <!-- AI Credits Token Counter -->
+                        <div class="token-limit-widget">
+                            <div class="token-labels">
+                                <span><i data-lucide="zap"></i> <span id="token-count">4,200</span> / 10,000 credits</span>
+                                <span class="percent">42%</span>
+                            </div>
+                            <div class="token-progress-bar">
+                                <div class="token-progress-fill" style="width: 42%;"></div>
+                            </div>
+                        </div>
+                        <!-- Notifications -->
+                        <button class="topbar-icon-btn" aria-label="Notifications">
+                            <i data-lucide="bell"></i>
+                            <span class="notification-dot"></span>
+                        </button>
+                        <!-- Upgrade CTA -->
+                        <button class="btn btn-primary btn-sm" id="dashboard-upgrade-btn">
+                            <i data-lucide="crown"></i> Upgrade
+                        </button>
+                    </div>
+                </header>
+
+                <!-- ==================== SUB-VIEW A: CHAT WORKSPACE (Default) ==================== -->
+                <div id="dash-chat-view" class="dash-view-content active">
+                    <div class="workspace-grid">
+                        
+                        <!-- Left Panel: Chat Stream -->
+                        <section class="chat-container">
+                            <div class="chat-header">
+                                <div class="tutor-info">
+                                    <h2 class="tutor-title">AI Study Tutor</h2>
+                                    <p class="tutor-status">Online • Ready to analyze your studies</p>
+                                </div>
+                                <div class="chat-controls">
+                                    <button class="chat-control-btn" id="clear-chat-btn" title="Clear Conversation">
+                                        <i data-lucide="trash-2"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <!-- Messages Area -->
+                            <div class="chat-messages" id="chat-messages-stream">
+                                <div class="message system-msg">
+                                    <div class="msg-avatar"><i data-lucide="sparkles"></i></div>
+                                    <div class="msg-content">
+                                        <p><strong>Welcome to your Aether AI workspace!</strong> I am your personal study tutor. Upload notes or chapters as PDFs in the panel on the right, and I'll analyze them for you. Alternatively, type questions directly, or choose a prompt below to get started.</p>
+                                        <div class="quick-prompts">
+                                            <button class="q-prompt-btn">Explain photosynthesis simply</button>
+                                            <button class="q-prompt-btn">Create a 5-step CS study plan</button>
+                                            <button class="q-prompt-btn">What is a quadratic residue?</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Chat Input -->
+                            <form class="chat-input-area" id="chat-input-form">
+                                <div class="chat-input-wrapper">
+                                    <!-- Hidden File Input for quick attachment -->
+                                    <input type="file" id="chat-file-attach" class="hidden-file-input" accept=".pdf,.txt,.docx">
+                                    <button type="button" class="chat-action-btn" id="chat-attach-btn" title="Attach Document">
+                                        <i data-lucide="paperclip"></i>
+                                    </button>
+                                    <textarea id="chat-textbox" rows="1" placeholder="Ask your study tutor anything..." required></textarea>
+                                    <button type="submit" class="chat-send-btn" id="chat-send-btn" title="Send Message">
+                                        <i data-lucide="send"></i>
+                                    </button>
+                                </div>
+                            </form>
+                        </section>
+
+                        <!-- Right Panel: PDF Document Manager & Library -->
+                        <section class="library-container">
+                            <div class="section-title-bar">
+                                <h2 class="library-title"><i data-lucide="folder-open"></i> Study Library</h2>
+                                <span class="doc-count" id="library-count">1 file loaded</span>
+                            </div>
+
+                            <!-- Drag & Drop PDF Upload Area -->
+                            <div class="upload-dropzone" id="upload-dropzone">
+                                <input type="file" id="dropzone-file-input" class="hidden-file-input" accept=".pdf,.txt,.docx">
+                                <div class="dropzone-icon">
+                                    <i data-lucide="upload-cloud"></i>
+                                </div>
+                                <h3 class="dropzone-title">Upload Study Document</h3>
+                                <p class="dropzone-desc">Drag &amp; drop your PDF or notes here or <span class="browse-link">browse</span></p>
+                                <span class="dropzone-meta">Supports PDF, DOCX, TXT up to 25MB</span>
+                            </div>
+
+                            <!-- Parsing Upload Animation (Hidden by default) -->
+                            <div class="upload-progress-card hidden" id="upload-progress-card">
+                                <div class="progress-info">
+                                    <div class="progress-details">
+                                        <span class="file-name" id="uploading-file-name">Cell_Division_Lecture.pdf</span>
+                                        <span class="progress-percentage" id="upload-percent">0%</span>
+                                    </div>
+                                    <div class="progress-bar-container">
+                                        <div class="progress-fill" id="upload-progress-fill" style="width: 0%;"></div>
+                                    </div>
+                                </div>
+                                <p class="progress-status-msg" id="upload-status-text">Uploading file...</p>
+                            </div>
+
+                            <!-- Active Library Documents -->
+                            <div class="library-list-wrapper">
+                                <h4 class="sub-list-title">Active Document</h4>
+                                <div class="library-list" id="library-list-el">
+                                    <div class="document-item default-doc" id="default-doc-item">
+                                        <div class="doc-icon"><i data-lucide="file-text"></i></div>
+                                        <div class="doc-details">
+                                            <h5 class="doc-name" title="Biology Unit 2 - Mitosis.pdf">Biology Unit 2 - Mitosis.pdf</h5>
+                                            <span class="doc-meta">2.4 MB • 14 pages • Loaded</span>
+                                        </div>
+                                        <button class="doc-action-btn delete-doc" title="Remove Document">
+                                            <i data-lucide="x"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+
+                    </div>
+                </div>
+
+                <!-- ==================== SUB-VIEW B: SUMMARIZER ==================== -->
+                <div id="dash-summarizer-view" class="dash-view-content">
+                    <div class="view-header">
+                        <h2 class="view-title">AI Notes Summarizer</h2>
+                        <p class="view-subtitle">Convert dense pages of notes into highly structured, clean summaries.</p>
+                    </div>
+
+                    <div class="summarizer-grid">
+                        <!-- Input Box -->
+                        <div class="summary-card summarizer-input-pane">
+                            <h3 class="panel-heading">Input Text or Select Document</h3>
+                            
+                            <!-- Source selector toggle -->
+                            <div class="source-toggle">
+                                <button class="src-btn active" id="src-text-btn">Raw Text</button>
+                                <button class="src-btn" id="src-doc-btn">Use Active PDF</button>
+                            </div>
+
+                            <!-- Text Input Mode -->
+                            <div id="summarizer-text-container" class="sum-input-container">
+                                <textarea id="summarizer-textarea" placeholder="Paste your study lecture, chapter text, or meeting transcript here (minimum 100 characters)..."></textarea>
+                            </div>
+
+                            <!-- Document Select Mode (Hidden by default) -->
+                            <div id="summarizer-doc-container" class="sum-input-container hidden">
+                                <div class="doc-selection-dropdown-wrapper">
+                                    <label for="summarizer-doc-select">Choose a document to summarize:</label>
+                                    <select id="summarizer-doc-select" class="theme-select">
+                                        <option value="mitosis">Biology Unit 2 - Mitosis.pdf (14 pages)</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="summary-length-slider-wrapper">
+                                <div class="slider-labels">
+                                    <span>Summary Length:</span>
+                                    <span class="active-length" id="summary-length-val">Medium</span>
+                                </div>
+                                <input type="range" min="1" max="3" value="2" class="length-slider" id="summary-length-slider">
+                            </div>
+
+                            <button class="btn btn-primary btn-full-width" id="generate-summary-btn">
+                                <i data-lucide="wand-2"></i> Generate Summary
+                            </button>
+                        </div>
+
+                        <!-- Output Box -->
+                        <div class="summary-card summarizer-output-pane">
+                            <div class="panel-heading-row">
+                                <h3 class="panel-heading">Generated Summary</h3>
+                                <button class="btn-icon-secondary" id="copy-summary-btn" title="Copy to Clipboard">
+                                    <i data-lucide="copy"></i>
+                                </button>
+                            </div>
+                            
+                            <!-- Summary Output State Area -->
+                            <div class="summary-result-container" id="summary-result-container">
+                                <div class="summary-empty-state">
+                                    <i data-lucide="sparkles"></i>
+                                    <p>Your AI summary will appear here. Enter raw notes on the left or select an uploaded document, then click "Generate Summary".</p>
+                                </div>
+                                
+                                <div class="summary-loading hidden" id="summary-loading">
+                                    <div class="spinner"></div>
+                                    <p>Aether AI is digesting your study materials...</p>
+                                </div>
+
+                                <div class="summary-markdown hidden" id="summary-markdown">
+                                    <!-- Dynamic text gets written here by script.js -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ==================== SUB-VIEW C: QUIZ GENERATOR ==================== -->
+                <div id="dash-quiz-view" class="dash-view-content">
+                    <div class="view-header">
+                        <h2 class="view-title">Interactive Quiz Generator</h2>
+                        <p class="view-subtitle">Generate custom study quizzes automatically from your materials to test your recall.</p>
+                    </div>
+
+                    <div class="quiz-grid">
+                        <!-- Left Panel: Settings -->
+                        <div class="quiz-card quiz-settings-pane">
+                            <h3 class="panel-heading">Quiz Settings</h3>
+                            
+                            <div class="form-group">
+                                <label for="quiz-topic-input">Quiz Topic</label>
+                                <input type="text" id="quiz-topic-input" class="theme-input" placeholder="e.g. Cellular Mitosis phases or Python loops">
+                            </div>
+
+                            <div class="form-group">
+                                <label for="quiz-doc-select">Source Materials</label>
+                                <select id="quiz-doc-select" class="theme-select">
+                                    <option value="active">Active PDF: Biology Unit 2 - Mitosis.pdf</option>
+                                    <option value="none">No PDF - Generate from Topic Prompt only</option>
+                                </select>
+                            </div>
+
+                            <div class="form-group">
+                                <label>Question Type</label>
+                                <div class="radio-tiles">
+                                    <label class="radio-tile">
+                                        <input type="radio" name="quiz-type" value="mcq" checked>
+                                        <span class="tile-content">
+                                            <i data-lucide="check-square"></i>
+                                            <strong>Multiple Choice</strong>
+                                        </span>
+                                    </label>
+                                    <label class="radio-tile">
+                                        <input type="radio" name="quiz-type" value="tf">
+                                        <span class="tile-content">
+                                            <i data-lucide="toggle-left"></i>
+                                            <strong>True / False</strong>
+                                        </span>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="quiz-qty">Number of Questions</label>
+                                <select id="quiz-qty" class="theme-select">
+                                    <option value="3">3 Questions</option>
+                                    <option value="5" selected>5 Questions</option>
+                                    <option value="10">10 Questions</option>
+                                </select>
+                            </div>
+
+                            <button class="btn btn-primary btn-full-width" id="btn-generate-quiz">
+                                <i data-lucide="sparkles"></i> Generate Practice Quiz
+                            </button>
+                        </div>
+
+                        <!-- Right Panel: Quiz Workspace -->
+                        <div class="quiz-card quiz-workspace-pane">
+                            <div class="quiz-workspace-container" id="quiz-workspace-container">
+                                <!-- Empty State -->
+                                <div class="quiz-empty-state" id="quiz-empty-state">
+                                    <i data-lucide="help-circle"></i>
+                                    <h3>Ready to Test Yourself?</h3>
+                                    <p>Select your topic, number of questions, and click "Generate Practice Quiz" to start testing your knowledge.</p>
+                                </div>
+
+                                <!-- Loading Quiz state -->
+                                <div class="quiz-loading hidden" id="quiz-loading">
+                                    <div class="spinner"></div>
+                                    <p>Formulating questions and matching syllabus objectives...</p>
+                                </div>
+
+                                <!-- Active Quiz Mode -->
+                                <div class="quiz-active-play hidden" id="quiz-active-play">
+                                    <div class="quiz-progress-bar">
+                                        <div class="quiz-progress-fill" id="quiz-progress-fill" style="width: 20%;"></div>
+                                    </div>
+                                    
+                                    <div class="quiz-hud">
+                                        <span class="quiz-q-counter" id="quiz-q-counter">Question 1 of 5</span>
+                                        <span class="quiz-timer" id="quiz-timer"><i data-lucide="clock"></i> 02:45</span>
+                                    </div>
+
+                                    <div class="quiz-question-container">
+                                        <h4 class="quiz-question-text" id="quiz-question-text">During which stage of mitosis do sister chromatids align along the cell's equator?</h4>
+                                    </div>
+
+                                    <div class="quiz-options-list" id="quiz-options-list">
+                                        <!-- Dynamic options injected here -->
+                                    </div>
+
+                                    <div class="quiz-controls-row">
+                                        <button class="btn btn-outline" id="quiz-btn-prev" disabled>Back</button>
+                                        <button class="btn btn-primary" id="quiz-btn-next">Next Question <i data-lucide="chevron-right"></i></button>
+                                    </div>
+                                </div>
+
+                                <!-- Score/Results Board -->
+                                <div class="quiz-results hidden" id="quiz-results">
+                                    <div class="trophy-wrapper">
+                                        <i data-lucide="award"></i>
+                                    </div>
+                                    <h3 class="results-title">Quiz Completed!</h3>
+                                    <p class="results-subtitle">Here is your performance summary:</p>
+                                    
+                                    <div class="score-display">
+                                        <span class="score-num" id="results-score">4</span>
+                                        <span class="score-total">/ <span id="results-total">5</span></span>
+                                    </div>
+
+                                    <div class="results-percentage" id="results-percentage">80% Mastery</div>
+                                    
+                                    <div class="results-feedback" id="results-feedback">
+                                        Great work! You have a solid grasp on Mitosis cell structures. Review Metaphase details.
+                                    </div>
+
+                                    <div class="results-actions">
+                                        <button class="btn btn-primary" id="quiz-btn-retry"><i data-lucide="refresh-cw"></i> Retry Quiz</button>
+                                        <button class="btn btn-outline" id="quiz-btn-back-settings">New Settings</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ==================== SUB-VIEW D: SMART FLASHCARDS ==================== -->
+                <div id="dash-flashcards-view" class="dash-view-content">
+                    <div class="view-header">
+                        <h2 class="view-title">Smart Flashcard Workspace</h2>
+                        <p class="view-subtitle">Improve memory retention with active recall cards generated from your texts.</p>
+                    </div>
+
+                    <div class="flashcards-grid">
+                        <!-- Left Panel: Decks -->
+                        <div class="f-card decks-list-pane">
+                            <h3 class="panel-heading">Your Decks</h3>
+                            <div class="deck-items-list" id="deck-items-list">
+                                <div class="deck-item active" data-deck-id="mitosis">
+                                    <div class="deck-icon"><i data-lucide="layers"></i></div>
+                                    <div class="deck-info">
+                                        <h4 class="deck-name">Biology: Mitosis</h4>
+                                        <span class="deck-count-lbl">4 cards • Active Recall</span>
+                                    </div>
+                                    <div class="deck-arrow"><i data-lucide="chevron-right"></i></div>
+                                </div>
+                                <div class="deck-item" data-deck-id="algorithms">
+                                    <div class="deck-icon"><i data-lucide="code"></i></div>
+                                    <div class="deck-info">
+                                        <h4 class="deck-name">CS: Sorting Algorithms</h4>
+                                        <span class="deck-count-lbl">3 cards • Quick Review</span>
+                                    </div>
+                                    <div class="deck-arrow"><i data-lucide="chevron-right"></i></div>
+                                </div>
+                            </div>
+                            
+                            <div class="deck-builder-cta">
+                                <button class="btn btn-outline btn-full-width" id="create-deck-btn">
+                                    <i data-lucide="plus"></i> Add Custom Card
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Right Panel: Card Player -->
+                        <div class="f-card play-pane">
+                            <div class="deck-session-header">
+                                <h3 class="current-deck-title" id="player-deck-title">Biology: Mitosis</h3>
+                                <span class="session-progress" id="player-progress-label">Card 1 of 4</span>
+                            </div>
+
+                            <div class="card-play-container">
+                                <!-- Card Item (Double sided flip card) -->
+                                <div class="flashcard-flip-wrapper" id="flashcard-interactive-el">
+                                    <div class="flashcard-inner">
+                                        <!-- Front Side -->
+                                        <div class="card-side front">
+                                            <span class="card-side-tag">QUESTION / TERM</span>
+                                            <p class="card-main-text" id="card-front-text">Centromere</p>
+                                            <span class="card-action-hint"><i data-lucide="refresh-cw"></i> Click to reveal definition</span>
+                                        </div>
+                                        <!-- Back Side -->
+                                        <div class="card-side back">
+                                            <span class="card-side-tag">ANSWER / EXPLANATION</span>
+                                            <p class="card-main-text" id="card-back-text">The specialized DNA sequence of a chromosome that links a pair of sister chromatids together during cell division.</p>
+                                            <span class="card-action-hint"><i data-lucide="refresh-cw"></i> Click to view term</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Card navigation control row -->
+                                <div class="card-nav-controls">
+                                    <button class="card-nav-btn" id="card-btn-prev" aria-label="Previous Card">
+                                        <i data-lucide="arrow-left"></i>
+                                    </button>
+                                    
+                                    <div class="card-grade-buttons" id="card-grade-buttons">
+                                        <button class="btn-grade easy" data-grade="easy"><i data-lucide="smile"></i> Easy</button>
+                                        <button class="btn-grade medium" data-grade="medium"><i data-lucide="meh"></i> Meh</button>
+                                        <button class="btn-grade hard" data-grade="hard"><i data-lucide="frown"></i> Hard</button>
+                                    </div>
+
+                                    <button class="card-nav-btn" id="card-btn-next" aria-label="Next Card">
+                                        <i data-lucide="arrow-right"></i>
+                                    </button>
+                                </div>
+
+                                <div class="flashcard-deck-stats">
+                                    <div class="stat-bubble">
+                                        <span class="s-label">Easy</span>
+                                        <span class="s-value" id="fcard-stat-easy">0</span>
+                                    </div>
+                                    <div class="stat-bubble">
+                                        <span class="s-label">Again</span>
+                                        <span class="s-value" id="fcard-stat-again">0</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ==================== SUB-VIEW E: STUDY ANALYTICS ==================== -->
+                <div id="dash-analytics-view" class="dash-view-content">
+                    <div class="view-header">
+                        <h2 class="view-title">Study Analytics</h2>
+                        <p class="view-subtitle">Gain deeper insights into your learning habits and retention rates.</p>
+                    </div>
+
+                    <!-- Cards Row -->
+                    <div class="analytics-metrics-grid">
+                        <div class="metric-card">
+                            <div class="m-icon"><i data-lucide="clock"></i></div>
+                            <div class="m-details">
+                                <h3 class="m-title">Total Hours Studied</h3>
+                                <p class="m-value" id="stat-hours">18.5 hrs</p>
+                                <span class="m-growth green"><i data-lucide="arrow-up-right"></i> +12% this week</span>
+                            </div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="m-icon"><i data-lucide="check-square"></i></div>
+                            <div class="m-details">
+                                <h3 class="m-title">Quizzes Completed</h3>
+                                <p class="m-value" id="stat-quizzes">8 Quizzes</p>
+                                <span class="m-growth green"><i data-lucide="arrow-up-right"></i> +2 since yesterday</span>
+                            </div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="m-icon"><i data-lucide="smile"></i></div>
+                            <div class="m-details">
+                                <h3 class="m-title">Avg. Recall Accuracy</h3>
+                                <p class="m-value" id="stat-accuracy">84%</p>
+                                <span class="m-growth green"><i data-lucide="arrow-up-right"></i> +3% average grade</span>
+                            </div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="m-icon"><i data-lucide="zap"></i></div>
+                            <div class="m-details">
+                                <h3 class="m-title">Study Streak</h3>
+                                <p class="m-value" id="stat-streak">5 Days</p>
+                                <span class="m-growth gray">Goal: 7 days streak</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Graphs Grid -->
+                    <div class="analytics-visual-grid">
+                        <!-- Left Graph: Hours per day -->
+                        <div class="analytics-chart-card">
+                            <h3 class="chart-title">Study Hours Distribution</h3>
+                            <div class="svg-chart-container">
+                                <svg viewBox="0 0 400 200" class="svg-bar-chart">
+                                    <!-- Grid lines -->
+                                    <line x1="40" y1="30" x2="380" y2="30" stroke="#E2E8F0" stroke-dasharray="4" />
+                                    <line x1="40" y1="80" x2="380" y2="80" stroke="#E2E8F0" stroke-dasharray="4" />
+                                    <line x1="40" y1="130" x2="380" y2="130" stroke="#E2E8F0" stroke-dasharray="4" />
+                                    <line x1="40" y1="180" x2="380" y2="180" stroke="#0F172A" stroke-width="1.5" />
+                                    
+                                    <!-- Bars: Mon - Sun -->
+                                    <!-- Mon: 2h -->
+                                    <rect x="65" y="100" width="24" height="80" rx="4" fill="#60A5FA" class="chart-bar"></rect>
+                                    <!-- Tue: 3.5h -->
+                                    <rect x="110" y="45" width="24" height="135" rx="4" fill="#60A5FA" class="chart-bar"></rect>
+                                    <!-- Wed: 1h -->
+                                    <rect x="155" y="140" width="24" height="40" rx="4" fill="#60A5FA" class="chart-bar"></rect>
+                                    <!-- Thu: 4h -->
+                                    <rect x="200" y="30" width="24" height="150" rx="4" fill="#3B82F6" class="chart-bar"></rect>
+                                    <!-- Fri: 2.5h -->
+                                    <rect x="245" y="85" width="24" height="95" rx="4" fill="#60A5FA" class="chart-bar"></rect>
+                                    <!-- Sat: 5h -->
+                                    <rect x="290" y="20" width="24" height="160" rx="4" fill="#1D4ED8" class="chart-bar"></rect>
+                                    <!-- Sun: 0.5h -->
+                                    <rect x="335" y="160" width="24" height="20" rx="4" fill="#93C5FD" class="chart-bar"></rect>
+
+                                    <!-- X Axis Labels -->
+                                    <text x="77" y="195" text-anchor="middle" font-size="11" fill="#64748B">M</text>
+                                    <text x="122" y="195" text-anchor="middle" font-size="11" fill="#64748B">T</text>
+                                    <text x="167" y="195" text-anchor="middle" font-size="11" fill="#64748B">W</text>
+                                    <text x="212" y="195" text-anchor="middle" font-size="11" fill="#64748B">T</text>
+                                    <text x="257" y="195" text-anchor="middle" font-size="11" fill="#64748B">F</text>
+                                    <text x="302" y="195" text-anchor="middle" font-size="11" fill="#64748B">S</text>
+                                    <text x="347" y="195" text-anchor="middle" font-size="11" fill="#64748B">S</text>
+
+                                    <!-- Y Axis Labels -->
+                                    <text x="30" y="34" text-anchor="end" font-size="10" fill="#64748B">4h</text>
+                                    <text x="30" y="84" text-anchor="end" font-size="10" fill="#64748B">2.5h</text>
+                                    <text x="30" y="134" text-anchor="end" font-size="10" fill="#64748B">1h</text>
+                                </svg>
+                            </div>
+                        </div>
+
+                        <!-- Right Graph: Topic retention mastery -->
+                        <div class="analytics-chart-card">
+                            <h3 class="chart-title">Topic Mastery Progression</h3>
+                            <div class="svg-chart-container">
+                                <svg viewBox="0 0 400 200" class="svg-line-chart">
+                                    <!-- Grid lines -->
+                                    <line x1="40" y1="20" x2="380" y2="20" stroke="#E2E8F0" stroke-dasharray="4" />
+                                    <line x1="40" y1="70" x2="380" y2="70" stroke="#E2E8F0" stroke-dasharray="4" />
+                                    <line x1="40" y1="120" x2="380" y2="120" stroke="#E2E8F0" stroke-dasharray="4" />
+                                    <line x1="40" y1="170" x2="380" y2="170" stroke="#E2E8F0" stroke-dasharray="4" />
+
+                                    <!-- Line paths (Syllabus retention over 5 stages) -->
+                                    <!-- Points: (50, 160), (120, 130), (190, 80), (260, 95), (330, 30) -->
+                                    <path d="M 50 160 L 120 130 L 190 80 L 260 95 L 330 30" fill="none" stroke="#3B82F6" stroke-width="3" />
+                                    
+                                    <!-- Points nodes -->
+                                    <circle cx="50" cy="160" r="5" fill="#3B82F6" stroke="#FFFFFF" stroke-width="2" />
+                                    <circle cx="120" cy="130" r="5" fill="#3B82F6" stroke="#FFFFFF" stroke-width="2" />
+                                    <circle cx="190" cy="80" r="5" fill="#3B82F6" stroke="#FFFFFF" stroke-width="2" />
+                                    <circle cx="260" cy="95" r="5" fill="#3B82F6" stroke="#FFFFFF" stroke-width="2" />
+                                    <circle cx="330" cy="30" r="5" fill="#1D4ED8" stroke="#FFFFFF" stroke-width="2" />
+
+                                    <!-- Labels -->
+                                    <text x="50" y="190" text-anchor="middle" font-size="11" fill="#64748B">Week 1</text>
+                                    <text x="120" y="190" text-anchor="middle" font-size="11" fill="#64748B">Week 2</text>
+                                    <text x="190" y="190" text-anchor="middle" font-size="11" fill="#64748B">Week 3</text>
+                                    <text x="260" y="190" text-anchor="middle" font-size="11" fill="#64748B">Week 4</text>
+                                    <text x="330" y="190" text-anchor="middle" font-size="11" fill="#64748B">Now</text>
+
+                                    <text x="30" y="24" text-anchor="end" font-size="10" fill="#64748B">100%</text>
+                                    <text x="30" y="74" text-anchor="end" font-size="10" fill="#64748B">75%</text>
+                                    <text x="30" y="124" text-anchor="end" font-size="10" fill="#64748B">50%</text>
+                                    <text x="30" y="174" text-anchor="end" font-size="10" fill="#64748B">25%</text>
+                                </svg>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </main>
+        </div>
+
+    </div>
+
+    <!-- Script imports -->
+    <script type="module" src="script.js"></script>
+</body>
+</html>
