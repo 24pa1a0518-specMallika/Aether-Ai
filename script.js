@@ -1,26 +1,3 @@
-import { initializeApp } from 'firebase/app';
-import {
-    createUserWithEmailAndPassword,
-    getAuth,
-    GoogleAuthProvider,
-    onAuthStateChanged,
-    signInWithEmailAndPassword,
-    signInWithPopup,
-    signOut,
-    updateProfile
-} from 'firebase/auth';
-import {
-    collection,
-    deleteDoc,
-    doc,
-    getDoc,
-    getDocs,
-    getFirestore,
-    serverTimestamp,
-    setDoc,
-    writeBatch
-} from 'firebase/firestore';
-
 const STORAGE_KEY = 'aether-study-state-v1';
 const API_KEY_STORAGE = 'aether-gemini-api-key';
 const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3-flash'];
@@ -28,15 +5,17 @@ const CREDIT_LIMIT = 10000;
 const MAX_FILE_SIZE = 25 * 1024 * 1024;
 const MAX_DOCUMENT_TEXT = 100000;
 const firebaseConfig = {
-    apiKey: '',
-    authDomain: '',
-    projectId: '',
-    appId: ''
+    apiKey: 'AIzaSyACNizZIQm0xOHLBUeugW6IuJE1zUT9jbc',
+    authDomain: 'aether-ai-7d082.firebaseapp.com',
+    projectId: 'aether-ai-7d082',
+    storageBucket: 'aether-ai-7d082.firebasestorage.app',
+    messagingSenderId: '747066773395',
+    appId: '1:747066773395:web:cc4a6be6023e8d2b6aa266',
+    measurementId: 'G-NN1NGWK0LM'
 };
-const firebaseConfigured = Boolean(firebaseConfig.apiKey && firebaseConfig.authDomain && firebaseConfig.projectId && firebaseConfig.appId);
-const firebaseApp = firebaseConfigured ? initializeApp(firebaseConfig) : null;
-const auth = firebaseApp ? getAuth(firebaseApp) : null;
-const db = firebaseApp ? getFirestore(firebaseApp) : null;
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
 
 const createSubject = name => ({
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -68,11 +47,11 @@ let cloudSaveQueue = Promise.resolve();
 let authLoadVersion = 0;
 
 function requireFirebase() {
-    if (!auth || !db) throw new Error('Firebase is not configured. Add the Firebase web app values in script.js before signing in.');
+    if (!auth || !db) throw new Error('Firebase authentication and Firestore could not be initialized.');
 }
 
 function userStorageKey(baseKey, uid = firebaseUser?.uid) {
-    return uid ? `${baseKey}_${uid}` : null;
+    return uid ? `_${uid}_${baseKey}` : null;
 }
 
 function loadCachedState(uid) {
@@ -111,21 +90,21 @@ function normalizeItems(items) {
 }
 
 async function syncCollection(uid, subjectId, collectionName, items) {
-    const collectionRef = collection(db, 'users', uid, 'subjects', subjectId, collectionName);
-    const existing = await getDocs(collectionRef);
+    const collectionRef = db.collection('users').doc(uid).collection('subjects').doc(subjectId).collection(collectionName);
+    const existing = await collectionRef.get();
     const itemsById = new Map(normalizeItems(items).map(item => [item.id, item]));
-    let batch = writeBatch(db);
+    let batch = db.batch();
     let writes = 0;
     const commitIfFull = async () => {
         if (writes >= 20) {
             await batch.commit();
-            batch = writeBatch(db);
+            batch = db.batch();
             writes = 0;
         }
     };
 
     for (const [id, item] of itemsById) {
-        batch.set(doc(collectionRef, id), item);
+        batch.set(collectionRef.doc(id), item);
         writes += 1;
         await commitIfFull();
     }
@@ -141,20 +120,20 @@ async function syncCollection(uid, subjectId, collectionName, items) {
 
 async function persistUserState(uid, state) {
     if (firebaseUser?.uid !== uid) return;
-    await setDoc(doc(db, 'users', uid), {
+    await db.collection('users').doc(uid).set({
         profile: state.profile,
         activeSubjectId: state.activeSubjectId,
-        updatedAt: serverTimestamp()
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
     }, { merge: true });
 
-    const subjectsRef = collection(db, 'users', uid, 'subjects');
-    const existingSubjects = await getDocs(subjectsRef);
+    const subjectsRef = db.collection('users').doc(uid).collection('subjects');
+    const existingSubjects = await subjectsRef.get();
     const activeIds = new Set(state.subjects.map(item => item.id));
     for (const oldSubject of existingSubjects.docs) {
         if (!activeIds.has(oldSubject.id)) {
             await Promise.all(['documents', 'messages', 'flashcards', 'quizzes']
                 .map(name => syncCollection(uid, oldSubject.id, name, [])));
-            await deleteDoc(oldSubject.ref);
+            await oldSubject.ref.delete();
         }
     }
 
@@ -164,7 +143,7 @@ async function persistUserState(uid, state) {
         const flashcards = normalizeItems(item.flashcards || []);
         const quizzes = normalizeItems(item.quizzes || []);
         const { documents: _documents, messages: _messages, flashcards: _flashcards, quizzes: _quizzes, ...metadata } = item;
-        await setDoc(doc(subjectsRef, item.id), metadata);
+        await subjectsRef.doc(item.id).set(metadata);
         await Promise.all([
             syncCollection(uid, item.id, 'documents', documents),
             syncCollection(uid, item.id, 'messages', messages),
@@ -176,9 +155,10 @@ async function persistUserState(uid, state) {
 
 async function loadUserState(user) {
     const uid = user.uid;
-    const rootSnapshot = await getDoc(doc(db, 'users', uid));
-    const subjectSnapshots = await getDocs(collection(db, 'users', uid, 'subjects'));
-    if (!subjectSnapshots.size) {
+    const userRef = db.collection('users').doc(uid);
+    const rootSnapshot = await userRef.get();
+    const subjectSnapshots = await userRef.collection('subjects').get();
+    if (subjectSnapshots.empty) {
         return loadCachedState(uid) || createInitialState(profileForUser(user));
     }
 
@@ -186,7 +166,7 @@ async function loadUserState(user) {
         const metadata = snapshot.data();
         const childNames = ['documents', 'messages', 'flashcards', 'quizzes'];
         const childSnapshots = await Promise.all(childNames.map(name =>
-            getDocs(collection(db, 'users', uid, 'subjects', snapshot.id, name))
+            userRef.collection('subjects').doc(snapshot.id).collection(name).get()
         ));
         const children = Object.fromEntries(childNames.map((name, index) => [
             name,
@@ -204,7 +184,7 @@ async function loadUserState(user) {
             summaryInput: metadata.summaryInput || ''
         };
     }));
-    const root = rootSnapshot.exists() ? rootSnapshot.data() : {};
+    const root = rootSnapshot.exists ? rootSnapshot.data() : {};
     const activeSubjectId = subjects.some(item => item.id === root.activeSubjectId)
         ? root.activeSubjectId
         : subjects[0].id;
@@ -1269,7 +1249,7 @@ function initAccount() {
             showToast(`Cloud sync failed before sign out: ${error.message}`);
         }
         try {
-            await signOut(auth);
+            await auth.signOut();
         } catch (error) {
             console.error('Could not sign out:', error);
             showToast(`Sign out failed: ${error.message}`);
@@ -1335,15 +1315,15 @@ function initAuthAndNavigation() {
             requireFirebase();
             if (signup) {
                 const name = document.getElementById('signup-name').value.trim();
-                const credential = await createUserWithEmailAndPassword(auth, email, password);
-                await updateProfile(credential.user, { displayName: name });
+                const credential = await auth.createUserWithEmailAndPassword(email, password);
+                await credential.user.updateProfile({ displayName: name });
                 if (firebaseUser?.uid === credential.user.uid) {
                     appState.profile = profileForUser(credential.user);
                     refreshProfile(credential.user);
                     saveState();
                 }
             } else {
-                await signInWithEmailAndPassword(auth, email, password);
+                await auth.signInWithEmailAndPassword(email, password);
             }
         } catch (error) {
             console.error('Email authentication failed:', error);
@@ -1358,7 +1338,7 @@ function initAuthAndNavigation() {
         button.disabled = true;
         try {
             requireFirebase();
-            await signInWithPopup(auth, new GoogleAuthProvider());
+            await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
         } catch (error) {
             console.error('Google authentication failed:', error);
             showToast(error.message || 'Google sign-in failed. Please try again.');
@@ -1423,15 +1403,13 @@ document.addEventListener('DOMContentLoaded', () => {
     initSummarizer();
     initQuiz();
     initFlashcards();
-    if (firebaseConfigured) {
-        onAuthStateChanged(auth, user => {
-            if (user) void activateUser(user);
-            else clearAuthenticatedState();
-        }, error => {
-            console.error('Firebase authentication state failed:', error);
-            showToast(`Authentication state error: ${error.message}`);
-        });
-    }
+    auth.onAuthStateChanged(user => {
+        if (user) void activateUser(user);
+        else clearAuthenticatedState();
+    }, error => {
+        console.error('Firebase authentication state failed:', error);
+        showToast(`Authentication state error: ${error.message}`);
+    });
     renderSubjects();
     renderDocuments();
     renderChat();
