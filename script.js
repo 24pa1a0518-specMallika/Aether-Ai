@@ -207,15 +207,97 @@ function localStudyResponse(messages) {
     return localTutorReply(messages, source);
 }
 
-async function requestGemini(prompt, key) {
+function extractJsonArray(text, propertyName) {
+    const cleaned = String(text).replace(/```(?:json)?/gi, '').replace(/```/g, '').trim();
+    try {
+        const parsed = JSON.parse(cleaned);
+        if (Array.isArray(parsed)) return parsed;
+        if (propertyName && Array.isArray(parsed[propertyName])) return parsed[propertyName];
+    } catch {
+        // Continue by extracting a complete array or recovering complete objects below.
+    }
+
+    const propertyMatch = propertyName
+        ? cleaned.match(new RegExp(`["']?${propertyName}["']?\\s*:\\s*\\[`))
+        : null;
+    const start = propertyMatch ? cleaned.indexOf('[', propertyMatch.index) : cleaned.indexOf('[');
+    if (start < 0) throw new Error(`The AI response did not contain a ${propertyName || ''} JSON array.`);
+
+    let depth = 0;
+    let inString = false;
+    let escaped = false;
+    for (let index = start; index < cleaned.length; index += 1) {
+        const char = cleaned[index];
+        if (inString) {
+            if (escaped) escaped = false;
+            else if (char === '\\') escaped = true;
+            else if (char === '"') inString = false;
+            continue;
+        }
+        if (char === '"') inString = true;
+        else if (char === '[') depth += 1;
+        else if (char === ']') {
+            depth -= 1;
+            if (depth === 0) {
+                try {
+                    const parsed = JSON.parse(cleaned.slice(start, index + 1));
+                    if (Array.isArray(parsed)) return parsed;
+                } catch {
+                    break;
+                }
+            }
+        }
+    }
+
+    const recoverable = [];
+    let objectStart = -1;
+    let objectDepth = 0;
+    inString = false;
+    escaped = false;
+    for (let index = start + 1; index < cleaned.length; index += 1) {
+        const char = cleaned[index];
+        if (inString) {
+            if (escaped) escaped = false;
+            else if (char === '\\') escaped = true;
+            else if (char === '"') inString = false;
+            continue;
+        }
+        if (char === '"') inString = true;
+        else if (char === '{') {
+            if (objectDepth === 0) objectStart = index;
+            objectDepth += 1;
+        } else if (char === '}' && objectDepth > 0) {
+            objectDepth -= 1;
+            if (objectDepth === 0) {
+                try {
+                    const item = JSON.parse(cleaned.slice(objectStart, index + 1));
+                    if (item && typeof item === 'object' && !Array.isArray(item)) recoverable.push(item);
+                } catch {
+                    // Skip malformed entries and keep any complete valid items.
+                }
+            }
+        }
+    }
+    if (recoverable.length) return recoverable;
+    throw new Error('The AI response was truncated or contained invalid JSON. Try generating it again.');
+}
+
+async function requestGemini(prompt, key, expectJson = false) {
     let lastRetryError;
     for (const model of GEMINI_MODELS) {
+        const body = {
+            contents: [{ parts: [{ text: prompt }] }]
+        };
+        if (expectJson) {
+            body.generationConfig = {
+                maxOutputTokens: 4096,
+                responseMimeType: 'application/json'
+            };
+        }
         const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                contents: [{ parts: [{ text: prompt }] }]
-            })
+            body: JSON.stringify(body)
         });
         const data = await response.json().catch(() => ({}));
         if (response.status === 429 || response.status === 503) {
@@ -232,7 +314,7 @@ async function requestGemini(prompt, key) {
     throw new Error(lastRetryError || 'All configured Gemini models are unavailable. Try again later.');
 }
 
-async function requestAI(messages, cost) {
+async function requestAI(messages, cost, options = {}) {
     const activeSubject = subject();
     const key = localStorage.getItem(API_KEY_STORAGE);
     if (activeSubject.credits < cost) throw new Error('You are out of local AI credits. Upgrade your provider plan to continue.');
@@ -243,7 +325,7 @@ async function requestAI(messages, cost) {
             const speaker = message.role === 'system' ? 'Instructions' : message.role === 'assistant' ? 'Tutor' : 'Learner';
             return `${speaker}:\n${message.content}`;
         }).join('\n\n');
-        answer = await requestGemini(prompt, key);
+        answer = await requestGemini(prompt, key, options.expectJson === true);
     } else {
         answer = localStudyResponse(messages);
     }
@@ -603,12 +685,12 @@ function initQuiz() {
         const topic = document.getElementById('quiz-topic-input').value.trim() || 'the key concepts';
         try {
             const answer = await requestAI([
-                { role: 'system', content: 'Create a fair quiz using only the supplied document. Return only valid JSON: {"questions":[{"q":"question","options":["A","B","C","D"],"correctIndex":0,"feedback":"brief explanation"}]}. Use exactly 2 options for true/false quizzes, otherwise 4. correctIndex is zero-based.' },
+                { role: 'system', content: 'Create a fair quiz using only the supplied document. Return only a JSON array of objects with fields q, options, correctIndex, and feedback. Use exactly 2 options for true/false quizzes, otherwise 4. correctIndex is zero-based.' },
                 { role: 'user', content: `Write ${count} ${type === 'tf' ? 'true/false' : 'multiple-choice'} questions about ${topic} from this source:\n\n${context}` }
-            ], 300);
-            const data = JSON.parse(answer.replace(/^```(?:json)?\s*|\s*```$/g, ''));
-            if (!Array.isArray(data.questions) || !data.questions.length) throw new Error('The AI returned no quiz questions. Try again.');
-            questions = data.questions.slice(0, count).map(question => {
+            ], 300, { expectJson: true });
+            const parsedQuestions = extractJsonArray(answer, 'questions');
+            if (!parsedQuestions.length) throw new Error('The AI returned no quiz questions. Try again.');
+            questions = parsedQuestions.slice(0, count).map(question => {
                 if (!question.q || !Array.isArray(question.options) || !Number.isInteger(question.correctIndex) || !question.options[question.correctIndex]) {
                     throw new Error('The AI returned an invalid question format. Try again.');
                 }
@@ -753,16 +835,16 @@ function initFlashcards() {
         button.innerHTML = '<span class="spinner" style="width:16px;height:16px"></span> Creating…';
         try {
             const answer = await requestAI([
-                { role: 'system', content: 'Make concise active-recall flashcards from the source. Return only JSON: {"cards":[{"term":"...","definition":"..."}]}. Create 8 to 12 useful cards.' },
+                { role: 'system', content: 'Make concise active-recall flashcards from the source. Return only a JSON array of objects with term and definition fields. Create 8 to 12 useful cards.' },
                 { role: 'user', content: documentContext(doc) }
-            ], 250);
-            const data = JSON.parse(answer.replace(/^```(?:json)?\s*|\s*```$/g, ''));
-            if (!Array.isArray(data.cards) || !data.cards.length || data.cards.some(item => !item.term || !item.definition)) throw new Error('The AI returned invalid flashcards. Try again.');
-            targetSubject.flashcards = data.cards;
+            ], 250, { expectJson: true });
+            const cards = extractJsonArray(answer, 'cards');
+            if (!cards.length || cards.some(item => !item.term || !item.definition)) throw new Error('The AI returned invalid flashcards. Try again.');
+            targetSubject.flashcards = cards;
             window.aetherCardIndex = 0;
             saveState();
             if (subject() === targetSubject) renderFlashcards();
-            showToast(`${data.cards.length} flashcards created.`);
+            showToast(`${cards.length} flashcards created.`);
         } catch (error) {
             showToast(error.message);
         } finally {
