@@ -1,6 +1,6 @@
 const STORAGE_KEY = 'aether-study-state-v1';
 const API_KEY_STORAGE = 'aether-gemini-api-key';
-const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3-flash'];
 const CREDIT_LIMIT = 10000;
 const MAX_FILE_SIZE = 25 * 1024 * 1024;
 const MAX_DOCUMENT_TEXT = 100000;
