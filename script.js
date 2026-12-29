@@ -1,9 +1,42 @@
+import { initializeApp } from 'firebase/app';
+import {
+    createUserWithEmailAndPassword,
+    getAuth,
+    GoogleAuthProvider,
+    onAuthStateChanged,
+    signInWithEmailAndPassword,
+    signInWithPopup,
+    signOut,
+    updateProfile
+} from 'firebase/auth';
+import {
+    collection,
+    deleteDoc,
+    doc,
+    getDoc,
+    getDocs,
+    getFirestore,
+    serverTimestamp,
+    setDoc,
+    writeBatch
+} from 'firebase/firestore';
+
 const STORAGE_KEY = 'aether-study-state-v1';
 const API_KEY_STORAGE = 'aether-gemini-api-key';
 const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3-flash'];
 const CREDIT_LIMIT = 10000;
 const MAX_FILE_SIZE = 25 * 1024 * 1024;
 const MAX_DOCUMENT_TEXT = 100000;
+const firebaseConfig = {
+    apiKey: '',
+    authDomain: '',
+    projectId: '',
+    appId: ''
+};
+const firebaseConfigured = Boolean(firebaseConfig.apiKey && firebaseConfig.authDomain && firebaseConfig.projectId && firebaseConfig.appId);
+const firebaseApp = firebaseConfigured ? initializeApp(firebaseConfig) : null;
+const auth = firebaseApp ? getAuth(firebaseApp) : null;
+const db = firebaseApp ? getFirestore(firebaseApp) : null;
 
 const createSubject = name => ({
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -21,32 +54,237 @@ const createSubject = name => ({
     summaryInput: ''
 });
 
-function loadState() {
-    try {
-        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-        if (saved && Array.isArray(saved.subjects) && saved.subjects.length) return saved;
-    } catch (error) {
-        console.error('Could not load saved study data:', error);
-    }
-    const subject = createSubject('Biology 101');
-    return { subjects: [subject], activeSubjectId: subject.id, profile: null };
+function createInitialState(profile = null) {
+    const firstSubject = createSubject('Biology 101');
+    return { subjects: [firstSubject], activeSubjectId: firstSubject.id, profile };
 }
 
-const appState = loadState();
+let firebaseUser = null;
+let appState = createInitialState();
 let activeStudyStartedAt = Date.now();
 let toastTimer;
+let cloudSaveTimer;
+let cloudSaveQueue = Promise.resolve();
+let authLoadVersion = 0;
+
+function requireFirebase() {
+    if (!auth || !db) throw new Error('Firebase is not configured. Add the Firebase web app values in script.js before signing in.');
+}
+
+function userStorageKey(baseKey, uid = firebaseUser?.uid) {
+    return uid ? `${baseKey}_${uid}` : null;
+}
+
+function loadCachedState(uid) {
+    try {
+        const key = userStorageKey(STORAGE_KEY, uid);
+        const saved = JSON.parse(localStorage.getItem(key) || 'null');
+        if (saved && Array.isArray(saved.subjects) && saved.subjects.length) return saved;
+    } catch (error) {
+        console.error('Could not load this user’s local cache:', error);
+    }
+    return null;
+}
 
 function subject() {
     return appState.subjects.find(item => item.id === appState.activeSubjectId) || appState.subjects[0];
 }
 
+function profileForUser(user) {
+    const name = user.displayName || user.email?.split('@')[0] || 'Learner';
+    return { name, email: user.email || '' };
+}
+
+function refreshProfile(user) {
+    const profile = profileForUser(user);
+    appState.profile = profile;
+    document.getElementById('user-display-name').textContent = profile.name;
+    document.getElementById('user-display-email').textContent = profile.email;
+    document.getElementById('user-display-avatar').textContent = profile.name.slice(0, 2).toUpperCase();
+}
+
+function normalizeItems(items) {
+    return items.map((item, index) => {
+        if (!item.id) item.id = `${Date.now()}-${index}-${Math.random().toString(36).slice(2, 8)}`;
+        return item;
+    });
+}
+
+async function syncCollection(uid, subjectId, collectionName, items) {
+    const collectionRef = collection(db, 'users', uid, 'subjects', subjectId, collectionName);
+    const existing = await getDocs(collectionRef);
+    const itemsById = new Map(normalizeItems(items).map(item => [item.id, item]));
+    let batch = writeBatch(db);
+    let writes = 0;
+    const commitIfFull = async () => {
+        if (writes >= 20) {
+            await batch.commit();
+            batch = writeBatch(db);
+            writes = 0;
+        }
+    };
+
+    for (const [id, item] of itemsById) {
+        batch.set(doc(collectionRef, id), item);
+        writes += 1;
+        await commitIfFull();
+    }
+    for (const oldDoc of existing.docs) {
+        if (!itemsById.has(oldDoc.id)) {
+            batch.delete(oldDoc.ref);
+            writes += 1;
+            await commitIfFull();
+        }
+    }
+    if (writes) await batch.commit();
+}
+
+async function persistUserState(uid, state) {
+    if (firebaseUser?.uid !== uid) return;
+    await setDoc(doc(db, 'users', uid), {
+        profile: state.profile,
+        activeSubjectId: state.activeSubjectId,
+        updatedAt: serverTimestamp()
+    }, { merge: true });
+
+    const subjectsRef = collection(db, 'users', uid, 'subjects');
+    const existingSubjects = await getDocs(subjectsRef);
+    const activeIds = new Set(state.subjects.map(item => item.id));
+    for (const oldSubject of existingSubjects.docs) {
+        if (!activeIds.has(oldSubject.id)) {
+            await Promise.all(['documents', 'messages', 'flashcards', 'quizzes']
+                .map(name => syncCollection(uid, oldSubject.id, name, [])));
+            await deleteDoc(oldSubject.ref);
+        }
+    }
+
+    for (const item of state.subjects) {
+        const documents = normalizeItems(item.documents || []);
+        const messages = normalizeItems(item.messages || []);
+        const flashcards = normalizeItems(item.flashcards || []);
+        const quizzes = normalizeItems(item.quizzes || []);
+        const { documents: _documents, messages: _messages, flashcards: _flashcards, quizzes: _quizzes, ...metadata } = item;
+        await setDoc(doc(subjectsRef, item.id), metadata);
+        await Promise.all([
+            syncCollection(uid, item.id, 'documents', documents),
+            syncCollection(uid, item.id, 'messages', messages),
+            syncCollection(uid, item.id, 'flashcards', flashcards),
+            syncCollection(uid, item.id, 'quizzes', quizzes)
+        ]);
+    }
+}
+
+async function loadUserState(user) {
+    const uid = user.uid;
+    const rootSnapshot = await getDoc(doc(db, 'users', uid));
+    const subjectSnapshots = await getDocs(collection(db, 'users', uid, 'subjects'));
+    if (!subjectSnapshots.size) {
+        return loadCachedState(uid) || createInitialState(profileForUser(user));
+    }
+
+    const subjects = await Promise.all(subjectSnapshots.docs.map(async snapshot => {
+        const metadata = snapshot.data();
+        const childNames = ['documents', 'messages', 'flashcards', 'quizzes'];
+        const childSnapshots = await Promise.all(childNames.map(name =>
+            getDocs(collection(db, 'users', uid, 'subjects', snapshot.id, name))
+        ));
+        const children = Object.fromEntries(childNames.map((name, index) => [
+            name,
+            childSnapshots[index].docs.map(child => ({ ...child.data(), id: child.id }))
+        ]));
+        return {
+            ...createSubject(metadata.name || 'Subject'),
+            ...metadata,
+            id: snapshot.id,
+            ...children,
+            cardGrades: metadata.cardGrades || { easy: 0, hard: 0 },
+            studyDates: metadata.studyDates || [],
+            dailyStudySeconds: metadata.dailyStudySeconds || {},
+            summary: metadata.summary || '',
+            summaryInput: metadata.summaryInput || ''
+        };
+    }));
+    const root = rootSnapshot.exists() ? rootSnapshot.data() : {};
+    const activeSubjectId = subjects.some(item => item.id === root.activeSubjectId)
+        ? root.activeSubjectId
+        : subjects[0].id;
+    return { subjects, activeSubjectId, profile: profileForUser(user) };
+}
+
 function saveState() {
+    if (!firebaseUser) return;
+    const uid = firebaseUser.uid;
+    const key = userStorageKey(STORAGE_KEY, uid);
+    for (const item of appState.subjects) {
+        normalizeItems(item.documents || []);
+        normalizeItems(item.messages || []);
+        normalizeItems(item.flashcards || []);
+        normalizeItems(item.quizzes || []);
+    }
     try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+        localStorage.setItem(key, JSON.stringify(appState));
     } catch (error) {
         console.error('Could not save study data:', error);
         showToast('Browser storage is full. Remove a large document and try again.');
     }
+    const snapshot = JSON.parse(JSON.stringify(appState));
+    clearTimeout(cloudSaveTimer);
+    cloudSaveTimer = setTimeout(() => {
+        queueCloudSave(uid, snapshot).catch(error => {
+            console.error('Could not sync this user’s study data to Firestore:', error);
+            showToast(`Cloud sync failed: ${error.message}`);
+        });
+    }, 500);
+}
+
+function queueCloudSave(uid, snapshot) {
+    cloudSaveQueue = cloudSaveQueue.catch(() => undefined).then(() => persistUserState(uid, snapshot));
+    return cloudSaveQueue;
+}
+
+async function flushCloudSave() {
+    if (!firebaseUser) return;
+    clearTimeout(cloudSaveTimer);
+    const uid = firebaseUser.uid;
+    const snapshot = JSON.parse(JSON.stringify(appState));
+    await queueCloudSave(uid, snapshot);
+}
+
+async function activateUser(user) {
+    const version = ++authLoadVersion;
+    firebaseUser = user;
+    refreshProfile(user);
+    try {
+        appState = await loadUserState(user);
+        if (version !== authLoadVersion || firebaseUser?.uid !== user.uid) return;
+        appState.profile = profileForUser(user);
+        try {
+            localStorage.setItem(userStorageKey(STORAGE_KEY, user.uid), JSON.stringify(appState));
+        } catch (error) {
+            console.error('Could not cache this user’s data in browser storage:', error);
+            showToast('Browser cache is full; your account data remains in Firestore.');
+        }
+        switchView('dashboard-view');
+        saveState();
+    } catch (error) {
+        if (version !== authLoadVersion || firebaseUser?.uid !== user.uid) return;
+        console.error('Could not load this user’s Firestore data:', error);
+        appState = loadCachedState(user.uid) || createInitialState(profileForUser(user));
+        appState.profile = profileForUser(user);
+        showToast(`Could not load cloud data; showing this user’s local cache. ${error.message}`);
+        switchView('dashboard-view');
+    }
+}
+
+function clearAuthenticatedState() {
+    authLoadVersion += 1;
+    clearTimeout(cloudSaveTimer);
+    firebaseUser = null;
+    appState = createInitialState();
+    document.getElementById('user-display-name').textContent = 'Learner';
+    document.getElementById('user-display-email').textContent = '';
+    document.getElementById('user-display-avatar').textContent = 'LE';
+    switchView('landing-view');
 }
 
 function showToast(message) {
@@ -316,7 +554,8 @@ async function requestGemini(prompt, key, expectJson = false) {
 
 async function requestAI(messages, cost, options = {}) {
     const activeSubject = subject();
-    const key = localStorage.getItem(API_KEY_STORAGE);
+    const apiKeyStorageKey = userStorageKey(API_KEY_STORAGE);
+    const key = apiKeyStorageKey ? localStorage.getItem(apiKeyStorageKey) : null;
     if (activeSubject.credits < cost) throw new Error('You are out of local AI credits. Upgrade your provider plan to continue.');
 
     let answer;
@@ -954,12 +1193,15 @@ function initSubjects() {
 function initAccount() {
     const apiModal = document.getElementById('api-key-modal');
     document.getElementById('api-key-btn').addEventListener('click', () => {
-        document.getElementById('api-key-input').value = localStorage.getItem(API_KEY_STORAGE) || '';
+        const storageKey = userStorageKey(API_KEY_STORAGE);
+        document.getElementById('api-key-input').value = storageKey ? localStorage.getItem(storageKey) || '' : '';
         openDialog('api-key-modal');
     });
     document.getElementById('save-api-key-btn').addEventListener('click', async event => {
         const key = document.getElementById('api-key-input').value.trim();
         if (!key) return showToast('Enter a Gemini API key, or use “Remove key” to clear it.');
+        const storageKey = userStorageKey(API_KEY_STORAGE);
+        if (!storageKey) return showToast('Sign in before saving an API key.');
         const button = event.currentTarget;
         button.disabled = true;
         button.textContent = 'Checking key…';
@@ -983,9 +1225,9 @@ function initAccount() {
                 lastModelError = `This key cannot use ${model} generateContent.`;
             }
             if (!availableModel) throw new Error(lastModelError || 'This key cannot access any configured Gemini model.');
-            localStorage.setItem(API_KEY_STORAGE, key);
+            localStorage.setItem(storageKey, key);
             apiModal.close();
-            showToast('Gemini API key verified and saved in this browser.');
+            showToast('Gemini API key verified and saved for this account on this browser.');
         } catch (error) {
             showToast(error.message || 'Could not verify the key. Check your internet connection.');
         } finally {
@@ -994,7 +1236,8 @@ function initAccount() {
         }
     });
     document.getElementById('remove-api-key-btn').addEventListener('click', () => {
-        localStorage.removeItem(API_KEY_STORAGE);
+        const storageKey = userStorageKey(API_KEY_STORAGE);
+        if (storageKey) localStorage.removeItem(storageKey);
         document.getElementById('api-key-input').value = '';
         apiModal.close();
         showToast('Gemini API key removed. Local study mode is ready to use.');
@@ -1002,7 +1245,7 @@ function initAccount() {
     document.querySelector('.topbar-icon-btn[aria-label="Notifications"]').addEventListener('click', () => {
         const count = subject().documents.length;
         document.getElementById('notifications-content').textContent = count
-            ? `You have ${count} document${count === 1 ? '' : 's'} in ${subject().name}. Your study data is saved in this browser.`
+            ? `You have ${count} document${count === 1 ? '' : 's'} in ${subject().name}. Your study data syncs with your account.`
             : 'No documents yet. Upload a PDF, DOCX, or TXT file in the Study Library to get started.';
         openDialog('notifications-modal');
     });
@@ -1014,12 +1257,25 @@ function initAccount() {
     });
     document.getElementById('dashboard-signout-btn').addEventListener('click', () => openDialog('signout-modal'));
     document.getElementById('cancel-signout-btn').addEventListener('click', () => document.getElementById('signout-modal').close());
-    document.getElementById('confirm-signout-btn').addEventListener('click', () => {
+    document.getElementById('confirm-signout-btn').addEventListener('click', async event => {
+        const button = event.currentTarget;
+        button.disabled = true;
         document.getElementById('signout-modal').close();
-        document.getElementById('dashboard-view').classList.add('hidden');
-        document.getElementById('dashboard-view').classList.remove('active');
-        document.getElementById('landing-view').classList.remove('hidden');
-        document.getElementById('landing-view').classList.add('active');
+        try {
+            requireFirebase();
+            await flushCloudSave();
+        } catch (error) {
+            console.error('Could not sync before sign out:', error);
+            showToast(`Cloud sync failed before sign out: ${error.message}`);
+        }
+        try {
+            await signOut(auth);
+        } catch (error) {
+            console.error('Could not sign out:', error);
+            showToast(`Sign out failed: ${error.message}`);
+        } finally {
+            button.disabled = false;
+        }
     });
 }
 
@@ -1068,18 +1324,48 @@ function initAuthAndNavigation() {
         event.preventDefault();
         setSignup(!signup);
     });
-    form.addEventListener('submit', event => {
+    form.addEventListener('submit', async event => {
         event.preventDefault();
         const email = document.getElementById('auth-email').value.trim();
-        const name = signup ? document.getElementById('signup-name').value.trim() : email.split('@')[0];
-        appState.profile = { email, name: name || 'Learner' };
-        document.getElementById('user-display-name').textContent = appState.profile.name;
-        document.getElementById('user-display-email').textContent = email;
-        document.getElementById('user-display-avatar').textContent = appState.profile.name.slice(0, 2).toUpperCase();
-        saveState();
-        switchView('dashboard-view');
+        const password = document.getElementById('auth-password').value;
+        const button = document.getElementById('auth-submit-btn');
+        button.disabled = true;
+        button.textContent = signup ? 'Creating account…' : 'Signing in…';
+        try {
+            requireFirebase();
+            if (signup) {
+                const name = document.getElementById('signup-name').value.trim();
+                const credential = await createUserWithEmailAndPassword(auth, email, password);
+                await updateProfile(credential.user, { displayName: name });
+                if (firebaseUser?.uid === credential.user.uid) {
+                    appState.profile = profileForUser(credential.user);
+                    refreshProfile(credential.user);
+                    saveState();
+                }
+            } else {
+                await signInWithEmailAndPassword(auth, email, password);
+            }
+        } catch (error) {
+            console.error('Email authentication failed:', error);
+            showToast(error.message || 'Could not authenticate. Please try again.');
+        } finally {
+            button.disabled = false;
+            button.textContent = signup ? 'Create Account' : 'Sign In';
+        }
     });
-    document.getElementById('btn-google-auth').addEventListener('click', () => showToast('Google sign-in is not connected in this browser-only app. Use email sign-in instead.'));
+    document.getElementById('btn-google-auth').addEventListener('click', async event => {
+        const button = event.currentTarget;
+        button.disabled = true;
+        try {
+            requireFirebase();
+            await signInWithPopup(auth, new GoogleAuthProvider());
+        } catch (error) {
+            console.error('Google authentication failed:', error);
+            showToast(error.message || 'Google sign-in failed. Please try again.');
+        } finally {
+            button.disabled = false;
+        }
+    });
     document.getElementById('nav-signin-btn').addEventListener('click', () => {
         setSignup(false);
         switchView('auth-view');
@@ -1137,6 +1423,15 @@ document.addEventListener('DOMContentLoaded', () => {
     initSummarizer();
     initQuiz();
     initFlashcards();
+    if (firebaseConfigured) {
+        onAuthStateChanged(auth, user => {
+            if (user) void activateUser(user);
+            else clearAuthenticatedState();
+        }, error => {
+            console.error('Firebase authentication state failed:', error);
+            showToast(`Authentication state error: ${error.message}`);
+        });
+    }
     renderSubjects();
     renderDocuments();
     renderChat();
@@ -1162,9 +1457,4 @@ document.addEventListener('DOMContentLoaded', () => {
             activeStudyStartedAt = Date.now();
         }
     }, 60000);
-    if (appState.profile) {
-        document.getElementById('user-display-name').textContent = appState.profile.name;
-        document.getElementById('user-display-email').textContent = appState.profile.email;
-        document.getElementById('user-display-avatar').textContent = appState.profile.name.slice(0, 2).toUpperCase();
-    }
 });
