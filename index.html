@@ -10,6 +10,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,300..800;1,300..800&family=Oswald:wght@200..700&display=swap" rel="stylesheet">
     <!-- Lucide Icons CDN -->
     <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -533,9 +535,13 @@
                 <!-- Top Header -->
                 <header class="dashboard-topbar">
                     <div class="topbar-left">
+                        <button class="dashboard-menu-btn" id="dashboard-menu-btn" type="button" aria-label="Open dashboard menu">
+                            <i data-lucide="menu"></i>
+                        </button>
                         <div class="workspace-selector">
-                            <span class="current-workspace-name"><i data-lucide="book-open"></i> Biology 101</span>
-                            <i data-lucide="chevron-down" class="chevron"></i>
+                            <i data-lucide="book-open"></i>
+                            <select id="subject-select" aria-label="Select subject"></select>
+                            <button class="subject-create-btn" id="create-subject-btn" title="Create subject" aria-label="Create subject">+</button>
                         </div>
                     </div>
                     <div class="topbar-right">
@@ -554,6 +560,7 @@
                             <i data-lucide="bell"></i>
                             <span class="notification-dot"></span>
                         </button>
+                        <button class="btn btn-outline btn-sm" id="api-key-btn" type="button">API Key</button>
                         <!-- Upgrade CTA -->
                         <button class="btn btn-primary btn-sm" id="dashboard-upgrade-btn">
                             <i data-lucide="crown"></i> Upgrade
@@ -1095,6 +1102,39 @@
 
     </div>
 
+    <dialog class="app-modal" id="api-key-modal">
+        <form method="dialog" class="modal-close-form"><button class="modal-close" aria-label="Close">×</button></form>
+        <h2>Connect your AI provider</h2>
+        <p>Your key is stored only in this browser and sent directly to the OpenAI API from this page.</p>
+        <label for="api-key-input">OpenAI API key</label>
+        <input id="api-key-input" class="theme-input" type="password" autocomplete="off" placeholder="sk-…" />
+        <div class="modal-actions">
+            <button class="btn btn-outline" id="remove-api-key-btn" type="button">Remove key</button>
+            <button class="btn btn-primary" id="save-api-key-btn" type="button">Save key</button>
+        </div>
+    </dialog>
+    <dialog class="app-modal" id="notifications-modal">
+        <form method="dialog" class="modal-close-form"><button class="modal-close" aria-label="Close">×</button></form>
+        <h2>Notifications</h2>
+        <p id="notifications-content">You’re all caught up. Upload a study document to get started.</p>
+        <button class="btn btn-primary" id="close-notifications-btn" type="button">Done</button>
+    </dialog>
+    <dialog class="app-modal" id="upgrade-modal">
+        <form method="dialog" class="modal-close-form"><button class="modal-close" aria-label="Close">×</button></form>
+        <h2>Upgrade Aether AI</h2>
+        <p>Billing is not connected in this browser-only demo. Add your own API key to use AI features, and manage provider usage directly with your provider.</p>
+        <button class="btn btn-primary" id="upgrade-add-key-btn" type="button">Add API key</button>
+    </dialog>
+    <dialog class="app-modal" id="signout-modal">
+        <form method="dialog" class="modal-close-form"><button class="modal-close" aria-label="Close">×</button></form>
+        <h2>Sign out?</h2>
+        <p>Your study data remains saved in this browser.</p>
+        <div class="modal-actions">
+            <button class="btn btn-outline" id="cancel-signout-btn" type="button">Stay here</button>
+            <button class="btn btn-primary" id="confirm-signout-btn" type="button">Sign out</button>
+        </div>
+    </dialog>
+    <div class="app-toast hidden" id="app-toast" role="status" aria-live="polite"></div>
     <!-- Script imports -->
     <script type="module" src="script.js"></script>
 </body>

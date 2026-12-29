@@ -1,1194 +1,937 @@
-// Import the functions you need from the SDKs you need
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-import { getAnalytics, logEvent } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-analytics.js";
+const STORAGE_KEY = 'aether-study-state-v1';
+const API_KEY_STORAGE = 'aether-openai-api-key';
+const CREDIT_LIMIT = 10000;
+const MAX_FILE_SIZE = 25 * 1024 * 1024;
+const MAX_DOCUMENT_TEXT = 100000;
 
-// Your web app's Firebase configuration
-const firebaseConfig = {
-  apiKey: "AIzaSyB2fEUSVtI2rddUj9h4yaj7Mt0jKFF3Fcc",
-  authDomain: "aether-ai-67eb0.firebaseapp.com",
-  projectId: "aether-ai-67eb0",
-  storageBucket: "aether-ai-67eb0.firebasestorage.app",
-  messagingSenderId: "9913622233",
-  appId: "1:9913622233:web:63b45352f0f023ebbd68c8",
-  measurementId: "G-PH85SX1Z8H"
-};
-
-// Initialize Firebase
-const app = initializeApp(firebaseConfig);
-const analytics = getAnalytics(app);
-
-// Initialize Lucide Icons and elements on load
-document.addEventListener('DOMContentLoaded', () => {
-    lucide.createIcons();
-    initNavbarScroll();
-    initFAQAccordion();
-    initAuthFlow();
-    initNavigation();
-    initDashboard();
-
-    // Log initial home screen load
-    logEvent(analytics, 'screen_view', {
-        screen_name: 'landing-view',
-        app_name: 'Aether AI'
-    });
+const createSubject = name => ({
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    name,
+    documents: [],
+    messages: [],
+    quizzes: [],
+    cardGrades: { easy: 0, hard: 0 },
+    studyDates: [],
+    dailyStudySeconds: {},
+    studySeconds: 0,
+    credits: CREDIT_LIMIT,
+    flashcards: [],
+    summary: '',
+    summaryInput: ''
 });
 
-
-/* ==========================================================================
-   NAVBAR & SCROLL EFFECTS
-   ========================================================================== */
-function initNavbarScroll() {
-    const navbar = document.querySelector('.navbar');
-    window.addEventListener('scroll', () => {
-        if (window.scrollY > 20) {
-            navbar.classList.add('scrolled');
-        } else {
-            navbar.classList.remove('scrolled');
-        }
-    });
-}
-
-/* ==========================================================================
-   FAQ ACCORDION
-   ========================================================================== */
-function initFAQAccordion() {
-    const faqItems = document.querySelectorAll('.faq-item');
-    
-    faqItems.forEach(item => {
-        const questionBtn = item.querySelector('.faq-question');
-        
-        questionBtn.addEventListener('click', () => {
-            const isActive = item.classList.contains('active');
-            
-            // Close all items
-            faqItems.forEach(i => i.classList.remove('active'));
-            
-            // Toggle current item
-            if (!isActive) {
-                item.classList.add('active');
-            }
-        });
-    });
-}
-
-/* ==========================================================================
-   AUTHENTICATION LOGIC (SIGN IN / SIGN UP SWITCHER)
-   ========================================================================== */
-let isSignUpMode = false;
-
-function initAuthFlow() {
-    const authForm = document.getElementById('auth-form-el');
-    const authTitle = document.getElementById('auth-title-text');
-    const authSubtitle = document.getElementById('auth-subtitle-text');
-    const authSubmitBtn = document.getElementById('auth-submit-btn');
-    const authToggleLink = document.getElementById('auth-toggle-link');
-    const authToggleDesc = document.getElementById('auth-toggle-desc');
-    const signupOnlyFields = document.querySelectorAll('.signup-only');
-    const signinOnlyFields = document.querySelectorAll('.signin-only');
-
-    if (!authToggleLink) return;
-
-    authToggleLink.addEventListener('click', (e) => {
-        e.preventDefault();
-        isSignUpMode = !isSignUpMode;
-        
-        if (isSignUpMode) {
-            authTitle.textContent = "Create Account";
-            authSubtitle.textContent = "Start your 14-day free trial of Aether Pro";
-            authSubmitBtn.textContent = "Create Account";
-            authToggleDesc.textContent = "Already have an account?";
-            authToggleLink.textContent = "Sign In";
-            
-            signupOnlyFields.forEach(el => el.classList.remove('hidden'));
-            signinOnlyFields.forEach(el => el.classList.add('hidden'));
-            
-            // Require name and terms
-            document.getElementById('signup-name').required = true;
-            document.getElementById('signup-agree').required = true;
-        } else {
-            authTitle.textContent = "Welcome Back";
-            authSubtitle.textContent = "Log in to enter your cognitive study workspace";
-            authSubmitBtn.textContent = "Sign In";
-            authToggleDesc.textContent = "Don't have an account?";
-            authToggleLink.textContent = "Sign Up";
-            
-            signupOnlyFields.forEach(el => el.classList.add('hidden'));
-            signinOnlyFields.forEach(el => el.classList.remove('hidden'));
-            
-            // Do not require name and terms
-            document.getElementById('signup-name').required = false;
-            document.getElementById('signup-agree').required = false;
-        }
-        lucide.createIcons();
-    });
-
-    // Handle Auth Submission Form
-    authForm.addEventListener('submit', (e) => {
-        e.preventDefault();
-        
-        const email = document.getElementById('auth-email').value;
-        let displayName = "Alex Mercer";
-        
-        if (isSignUpMode) {
-            displayName = document.getElementById('signup-name').value || "New Learner";
-        } else {
-            // Pick name from email prefix as fallback mockup
-            displayName = email.split('@')[0];
-            displayName = displayName.charAt(0).toUpperCase() + displayName.slice(1);
-        }
-
-        // Update profile widgets globally
-        document.getElementById('user-display-name').textContent = displayName;
-        document.getElementById('user-display-email').textContent = email;
-        document.getElementById('user-display-avatar').textContent = displayName.substring(0, 2).toUpperCase();
-
-        // Simulate short loading state
-        authSubmitBtn.disabled = true;
-        authSubmitBtn.innerHTML = '<div class="spinner" style="width: 18px; height: 18px; border-width: 2px; margin: 0 auto;"></div>';
-        
-        setTimeout(() => {
-            authSubmitBtn.disabled = false;
-            authSubmitBtn.textContent = isSignUpMode ? "Create Account" : "Sign In";
-            
-            // Navigate to Dashboard
-            switchView('dashboard-view');
-        }, 1200);
-    });
-
-    // Google Auth Button Simulation
-    document.getElementById('btn-google-auth').addEventListener('click', () => {
-        const btn = document.getElementById('btn-google-auth');
-        const originalText = btn.innerHTML;
-        btn.disabled = true;
-        btn.innerHTML = '<div class="spinner" style="width: 18px; height: 18px; border-width: 2px; margin: 0 auto;"></div>';
-        
-        setTimeout(() => {
-            btn.disabled = false;
-            btn.innerHTML = originalText;
-            
-            // Navigate to Dashboard
-            document.getElementById('user-display-name').textContent = "Alex Mercer";
-            document.getElementById('user-display-email').textContent = "alex.mercer@gmail.com";
-            document.getElementById('user-display-avatar').textContent = "AM";
-            switchView('dashboard-view');
-        }, 800);
-    });
-}
-
-/* ==========================================================================
-   SPA ROUTING & VIEW CONTROLS
-   ========================================================================== */
-function switchView(viewId) {
-    const views = document.querySelectorAll('.app-view');
-    views.forEach(view => {
-        view.classList.remove('active');
-        view.classList.add('hidden');
-    });
-
-    const activeView = document.getElementById(viewId);
-    if (activeView) {
-        activeView.classList.remove('hidden');
-        activeView.classList.add('active');
-        
-        // Log view transition to Firebase Analytics
-        logEvent(analytics, 'screen_view', {
-            screen_name: viewId,
-            app_name: 'Aether AI'
-        });
-        
-        // Custom transitions or side effect
-        if (viewId === 'dashboard-view') {
-            // Trigger animation or recalculate layout if needed
-            window.dispatchEvent(new Event('resize'));
-            // Refresh icons in dashboard
-            lucide.createIcons();
-        } else {
-            // Reset forms and options
-            isSignUpMode = false;
-        }
+function loadState() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        if (saved && Array.isArray(saved.subjects) && saved.subjects.length) return saved;
+    } catch (error) {
+        console.error('Could not load saved study data:', error);
     }
-    
-    // Scroll window back to top
+    const subject = createSubject('Biology 101');
+    return { subjects: [subject], activeSubjectId: subject.id, profile: null };
+}
+
+const appState = loadState();
+let activeStudyStartedAt = Date.now();
+let toastTimer;
+
+function subject() {
+    return appState.subjects.find(item => item.id === appState.activeSubjectId) || appState.subjects[0];
+}
+
+function saveState() {
+    try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+    } catch (error) {
+        console.error('Could not save study data:', error);
+        showToast('Browser storage is full. Remove a large document and try again.');
+    }
+}
+
+function showToast(message) {
+    const toast = document.getElementById('app-toast');
+    if (!toast) return;
+    toast.textContent = message;
+    toast.classList.remove('hidden');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.add('hidden'), 4200);
+}
+
+function escapeHTML(value) {
+    return String(value).replace(/[&<>'"]/g, char => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+    }[char]));
+}
+
+function formatText(text) {
+    return escapeHTML(text)
+        .replace(/^### (.+)$/gm, '<h4>$1</h4>')
+        .replace(/^## (.+)$/gm, '<h4>$1</h4>')
+        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+        .replace(/`([^`]+)`/g, '<code>$1</code>')
+        .replace(/^\s*[-*] (.+)$/gm, '<li>$1</li>')
+        .replace(/(?:<li>.*<\/li>\n?)+/g, block => `<ul>${block}</ul>`)
+        .replace(/\n/g, '<br>');
+}
+
+function renderIcons() {
+    if (window.lucide) lucide.createIcons();
+}
+
+function openDialog(id) {
+    const dialog = document.getElementById(id);
+    if (dialog && !dialog.open) dialog.showModal();
+}
+
+function refreshCredits() {
+    const remaining = subject().credits;
+    const usedPercent = Math.round(((CREDIT_LIMIT - remaining) / CREDIT_LIMIT) * 100);
+    document.getElementById('token-count').textContent = remaining.toLocaleString();
+    document.querySelector('.token-limit-widget .percent').textContent = `${usedPercent}% used`;
+    document.querySelector('.token-progress-fill').style.width = `${usedPercent}%`;
+}
+
+function markStudyActivity(targetSubject = subject()) {
+    const today = new Date().toISOString().slice(0, 10);
+    const dates = targetSubject.studyDates;
+    if (!dates.includes(today)) dates.push(today);
+    saveState();
+}
+
+async function requestAI(messages, cost) {
+    const activeSubject = subject();
+    const key = localStorage.getItem(API_KEY_STORAGE);
+    if (!key) {
+        openDialog('api-key-modal');
+        throw new Error('Add your OpenAI API key to use AI features.');
+    }
+    if (activeSubject.credits < cost) throw new Error('You are out of local AI credits. Upgrade your provider plan to continue.');
+
+    const response = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${key}`
+        },
+        body: JSON.stringify({
+            model: 'gpt-4o-mini',
+            temperature: 0.4,
+            messages
+        })
+    });
+    if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        throw new Error(body.error?.message || `AI request failed (${response.status}). Check your key and provider access.`);
+    }
+    const data = await response.json();
+    const answer = data.choices?.[0]?.message?.content?.trim();
+    if (!answer) throw new Error('The AI provider returned an empty response.');
+    activeSubject.credits = Math.max(0, activeSubject.credits - cost);
+    const today = new Date().toISOString().slice(0, 10);
+    if (!activeSubject.studyDates.includes(today)) activeSubject.studyDates.push(today);
+    refreshCredits();
+    saveState();
+    return answer;
+}
+
+function documentContext(doc = subject().documents[0]) {
+    if (!doc) throw new Error('Upload a study document first to use this tool.');
+    return `Document: ${doc.name}\n\n${doc.text.slice(0, 12000)}`;
+}
+
+function renderChat() {
+    const stream = document.getElementById('chat-messages-stream');
+    const messages = subject().messages;
+    stream.replaceChildren();
+    if (!messages.length) {
+        const welcome = document.createElement('div');
+        welcome.className = 'message system-msg';
+        welcome.innerHTML = `<div class="msg-avatar"><i data-lucide="sparkles"></i></div><div class="msg-content"><p><strong>Welcome to your Aether AI workspace!</strong> Upload a study document, add an API key, then ask questions grounded in your notes.</p><div class="quick-prompts"><button class="q-prompt-btn">Summarize my active document</button><button class="q-prompt-btn">What are the key concepts?</button><button class="q-prompt-btn">Quiz me on this material</button></div></div>`;
+        stream.appendChild(welcome);
+    } else {
+        messages.forEach(message => {
+            const node = document.createElement('div');
+            node.className = `message ${message.role === 'user' ? 'user-msg' : 'system-msg'}`;
+            node.innerHTML = `<div class="msg-avatar"><i data-lucide="${message.role === 'user' ? 'user' : 'bot'}"></i></div><div class="msg-content"><p>${formatText(message.content)}</p></div>`;
+            stream.appendChild(node);
+        });
+    }
+    stream.scrollTop = stream.scrollHeight;
+    renderIcons();
+}
+
+async function sendChatMessage(text) {
+    const current = subject();
+    current.messages.push({ role: 'user', content: text });
+    saveState();
+    renderChat();
+    const stream = document.getElementById('chat-messages-stream');
+    const typing = document.createElement('div');
+    typing.className = 'message system-msg temp-typing';
+    typing.innerHTML = '<div class="msg-avatar"><i data-lucide="bot"></i></div><div class="msg-content"><div class="spinner" style="width: 18px;height:18px"></div></div>';
+    stream.appendChild(typing);
+    stream.scrollTop = stream.scrollHeight;
+    const sendButton = document.getElementById('chat-send-btn');
+    sendButton.disabled = true;
+    try {
+        const context = current.documents.length ? documentContext() : 'No document is uploaded yet. Do not invent document content; invite the learner to upload one.';
+        const history = current.messages.slice(-10).map(item => ({ role: item.role, content: item.content }));
+        const answer = await requestAI([
+            { role: 'system', content: `You are a helpful study tutor. Ground answers in the uploaded material; clearly say when the answer is not in it. Keep explanations useful and concise.\n\n${context}` },
+            ...history
+        ], 100);
+        current.messages.push({ role: 'assistant', content: answer });
+    } catch (error) {
+        current.messages.push({ role: 'assistant', content: `I couldn’t complete that request: ${error.message}` });
+        showToast(error.message);
+    } finally {
+        sendButton.disabled = false;
+        saveState();
+        renderChat();
+    }
+}
+
+async function extractDocumentText(file) {
+    const ext = file.name.split('.').pop().toLowerCase();
+    if (ext === 'txt') return file.text();
+    if (ext === 'docx') {
+        if (!window.mammoth) throw new Error('DOCX parser did not load. Check your internet connection and reload.');
+        return (await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() })).value;
+    }
+    if (ext === 'pdf') {
+        if (!window.pdfjsLib) throw new Error('PDF.js did not load. Check your internet connection and reload.');
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+        const pages = [];
+        for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+            const page = await pdf.getPage(pageNumber);
+            const content = await page.getTextContent();
+            pages.push(content.items.map(item => item.str).join(' '));
+            const percent = Math.round((pageNumber / pdf.numPages) * 100);
+            document.getElementById('upload-progress-fill').style.width = `${percent}%`;
+            document.getElementById('upload-percent').textContent = `${percent}%`;
+            document.getElementById('upload-status-text').textContent = `Reading page ${pageNumber} of ${pdf.numPages}…`;
+        }
+        return pages.join('\n\n');
+    }
+    throw new Error('Please choose a PDF, DOCX, or TXT file.');
+}
+
+function updateDocumentSelects() {
+    const docs = subject().documents;
+    const summarySelect = document.getElementById('summarizer-doc-select');
+    const quizSelect = document.getElementById('quiz-doc-select');
+    summarySelect.replaceChildren();
+    quizSelect.replaceChildren();
+    docs.forEach(doc => {
+        summarySelect.add(new Option(doc.name, doc.id));
+        quizSelect.add(new Option(doc.name, doc.id));
+    });
+    if (!docs.length) {
+        summarySelect.add(new Option('No documents uploaded', ''));
+        quizSelect.add(new Option('No documents uploaded', ''));
+    } else {
+        summarySelect.value = subject().activeDocumentId || docs[0].id;
+        quizSelect.value = subject().activeDocumentId || docs[0].id;
+    }
+}
+
+function renderDocuments() {
+    const list = document.getElementById('library-list-el');
+    const docs = subject().documents;
+    list.replaceChildren();
+    docs.forEach(doc => {
+        const node = document.createElement('div');
+        node.className = `document-item${doc.id === subject().activeDocumentId ? ' active-document' : ''}`;
+        node.innerHTML = `<div class="doc-icon"><i data-lucide="file-text"></i></div><div class="doc-details"><h5 class="doc-name" title="${escapeHTML(doc.name)}">${escapeHTML(doc.name)}</h5><span class="doc-meta">${(doc.size / 1048576).toFixed(1)} MB • ${doc.text.length.toLocaleString()} characters${doc.truncated ? ' • text clipped to fit browser storage' : ''}</span></div><button class="doc-action-btn delete-doc" type="button" title="Remove Document" aria-label="Remove ${escapeHTML(doc.name)}"><i data-lucide="x"></i></button>`;
+        node.querySelector('.doc-details').addEventListener('click', () => {
+            subject().activeDocumentId = doc.id;
+            saveState();
+            renderDocuments();
+        });
+        node.querySelector('.delete-doc').addEventListener('click', () => {
+            const current = subject();
+            current.documents = current.documents.filter(item => item.id !== doc.id);
+            if (current.activeDocumentId === doc.id) current.activeDocumentId = current.documents[0]?.id || null;
+            saveState();
+            renderDocuments();
+            showToast('Document removed from this subject.');
+        });
+        list.appendChild(node);
+    });
+    document.getElementById('library-count').textContent = `${docs.length} file${docs.length === 1 ? '' : 's'} loaded`;
+    updateDocumentSelects();
+    renderIcons();
+}
+
+function renderSavedSummary() {
+    const saved = subject();
+    const textarea = document.getElementById('summarizer-textarea');
+    const result = document.getElementById('summary-markdown');
+    const empty = document.querySelector('.summary-empty-state');
+    if (!textarea || !result || !empty) return;
+    textarea.value = saved.summaryInput || '';
+    result.innerHTML = saved.summary ? formatText(saved.summary) : '';
+    result.classList.toggle('hidden', !saved.summary);
+    empty.classList.toggle('hidden', Boolean(saved.summary));
+}
+
+async function handleUploadedFile(file) {
+    if (!file) return;
+    const targetSubject = subject();
+    if (file.size > MAX_FILE_SIZE) {
+        showToast('Files must be 25 MB or smaller.');
+        return;
+    }
+    const dropzone = document.getElementById('upload-dropzone');
+    const progressCard = document.getElementById('upload-progress-card');
+    const fileInput = document.getElementById('dropzone-file-input');
+    dropzone.classList.add('hidden');
+    progressCard.classList.remove('hidden');
+    document.getElementById('uploading-file-name').textContent = file.name;
+    document.getElementById('upload-status-text').textContent = 'Reading document…';
+    document.getElementById('upload-progress-fill').style.width = '5%';
+    document.getElementById('upload-percent').textContent = '5%';
+    try {
+        const extracted = (await extractDocumentText(file)).trim();
+        if (!extracted) throw new Error('No selectable text was found. Scanned PDFs need OCR before they can be used.');
+        const doc = {
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            name: file.name,
+            size: file.size,
+            text: extracted.slice(0, MAX_DOCUMENT_TEXT),
+            truncated: extracted.length > MAX_DOCUMENT_TEXT
+        };
+        targetSubject.documents.unshift(doc);
+        targetSubject.activeDocumentId = doc.id;
+        saveState();
+        document.getElementById('upload-progress-fill').style.width = '100%';
+        document.getElementById('upload-percent').textContent = '100%';
+        document.getElementById('upload-status-text').textContent = 'Document ready';
+        if (subject() === targetSubject) renderDocuments();
+        markStudyActivity(targetSubject);
+        showToast(`${file.name} is ready to study.`);
+    } catch (error) {
+        showToast(error.message);
+    } finally {
+        setTimeout(() => {
+            progressCard.classList.add('hidden');
+            dropzone.classList.remove('hidden');
+            fileInput.value = '';
+            document.getElementById('chat-file-attach').value = '';
+        }, 450);
+    }
+}
+
+function initUpload() {
+    const dropzone = document.getElementById('upload-dropzone');
+    const input = document.getElementById('dropzone-file-input');
+    dropzone.addEventListener('click', event => {
+        if (!event.target.closest('input')) input.click();
+    });
+    input.addEventListener('change', () => handleUploadedFile(input.files[0]));
+    document.getElementById('chat-attach-btn').addEventListener('click', () => document.getElementById('chat-file-attach').click());
+    document.getElementById('chat-file-attach').addEventListener('change', event => handleUploadedFile(event.target.files[0]));
+    ['dragenter', 'dragover'].forEach(name => dropzone.addEventListener(name, event => {
+        event.preventDefault();
+        dropzone.classList.add('drag-over');
+    }));
+    ['dragleave', 'drop'].forEach(name => dropzone.addEventListener(name, event => {
+        event.preventDefault();
+        dropzone.classList.remove('drag-over');
+    }));
+    dropzone.addEventListener('drop', event => handleUploadedFile(event.dataTransfer.files[0]));
+}
+
+function initChat() {
+    const form = document.getElementById('chat-input-form');
+    const textbox = document.getElementById('chat-textbox');
+    form.addEventListener('submit', event => {
+        event.preventDefault();
+        const text = textbox.value.trim();
+        if (!text) return;
+        textbox.value = '';
+        textbox.style.height = 'auto';
+        sendChatMessage(text);
+    });
+    textbox.addEventListener('input', () => {
+        textbox.style.height = 'auto';
+        textbox.style.height = `${textbox.scrollHeight}px`;
+    });
+    document.getElementById('chat-messages-stream').addEventListener('click', event => {
+        const chip = event.target.closest('.q-prompt-btn');
+        if (chip) sendChatMessage(chip.textContent.trim());
+    });
+    document.getElementById('clear-chat-btn').addEventListener('click', () => {
+        subject().messages = [];
+        saveState();
+        renderChat();
+    });
+}
+
+function initSummarizer() {
+    const rawButton = document.getElementById('src-text-btn');
+    const docButton = document.getElementById('src-doc-btn');
+    const rawContainer = document.getElementById('summarizer-text-container');
+    const docContainer = document.getElementById('summarizer-doc-container');
+    let source = 'text';
+    rawButton.addEventListener('click', () => {
+        source = 'text';
+        rawButton.classList.add('active');
+        docButton.classList.remove('active');
+        rawContainer.classList.remove('hidden');
+        docContainer.classList.add('hidden');
+    });
+    docButton.addEventListener('click', () => {
+        source = 'doc';
+        docButton.classList.add('active');
+        rawButton.classList.remove('active');
+        docContainer.classList.remove('hidden');
+        rawContainer.classList.add('hidden');
+    });
+    document.getElementById('summarizer-textarea').addEventListener('change', event => {
+        subject().summaryInput = event.target.value;
+        saveState();
+    });
+    renderSavedSummary();
+    document.getElementById('summary-length-slider').addEventListener('input', event => {
+        document.getElementById('summary-length-val').textContent = ['Short', 'Medium', 'Long / In-depth'][Number(event.target.value) - 1];
+    });
+    document.getElementById('generate-summary-btn').addEventListener('click', async event => {
+        const button = event.currentTarget;
+        const result = document.getElementById('summary-markdown');
+        const empty = document.querySelector('.summary-empty-state');
+        const loading = document.getElementById('summary-loading');
+        const text = document.getElementById('summarizer-textarea').value.trim();
+        const targetSubject = subject();
+        const selectedDoc = targetSubject.documents.find(doc => doc.id === document.getElementById('summarizer-doc-select').value);
+        if (source === 'text' && text.length < 20) return showToast('Enter at least 20 characters of study notes.');
+        if (source === 'doc' && !selectedDoc) return showToast('Upload or select a document first.');
+        button.disabled = true;
+        empty.classList.add('hidden');
+        result.classList.add('hidden');
+        loading.classList.remove('hidden');
+        try {
+            const material = source === 'doc' ? documentContext(selectedDoc) : text.slice(0, 12000);
+            const length = document.getElementById('summary-length-val').textContent;
+            const answer = await requestAI([
+                { role: 'system', content: 'Summarize the supplied study material accurately. Use headings, key takeaways, and important terms. Do not add facts not supported by the source.' },
+                { role: 'user', content: `Create a ${length.toLowerCase()} study summary from this material:\n\n${material}` }
+            ], 250);
+            targetSubject.summary = answer;
+            saveState();
+            if (subject() === targetSubject) {
+                result.innerHTML = formatText(answer);
+                result.classList.remove('hidden');
+            }
+        } catch (error) {
+            empty.classList.remove('hidden');
+            showToast(error.message);
+        } finally {
+            loading.classList.add('hidden');
+            button.disabled = false;
+        }
+    });
+    document.getElementById('copy-summary-btn').addEventListener('click', async () => {
+        const result = document.getElementById('summary-markdown');
+        if (result.classList.contains('hidden') || !result.textContent.trim()) return showToast('Generate a summary before copying.');
+        try {
+            await navigator.clipboard.writeText(result.innerText);
+            showToast('Summary copied.');
+        } catch (error) {
+            showToast('Clipboard access was denied by the browser.');
+        }
+    });
+}
+
+function getQuizMaterial() {
+    const id = document.getElementById('quiz-doc-select').value;
+    const selected = subject().documents.find(doc => doc.id === id);
+    if (!selected) throw new Error('Upload a document before generating a quiz.');
+    return documentContext(selected);
+}
+
+function initQuiz() {
+    let questions = [];
+    let answers = [];
+    let index = 0;
+    let quizSubject = subject();
+    const empty = document.getElementById('quiz-empty-state');
+    const loading = document.getElementById('quiz-loading');
+    const play = document.getElementById('quiz-active-play');
+    const results = document.getElementById('quiz-results');
+
+    document.getElementById('btn-generate-quiz').addEventListener('click', async event => {
+        const button = event.currentTarget;
+        quizSubject = subject();
+        let context;
+        try {
+            context = getQuizMaterial();
+        } catch (error) {
+            showToast(error.message);
+            return;
+        }
+        button.disabled = true;
+        empty.classList.add('hidden');
+        play.classList.add('hidden');
+        results.classList.add('hidden');
+        loading.classList.remove('hidden');
+        const count = Number(document.getElementById('quiz-qty').value) || 5;
+        const type = document.querySelector('input[name="quiz-type"]:checked').value;
+        const topic = document.getElementById('quiz-topic-input').value.trim() || 'the key concepts';
+        try {
+            const answer = await requestAI([
+                { role: 'system', content: 'Create a fair quiz using only the supplied document. Return only valid JSON: {"questions":[{"q":"question","options":["A","B","C","D"],"correctIndex":0,"feedback":"brief explanation"}]}. Use exactly 2 options for true/false quizzes, otherwise 4. correctIndex is zero-based.' },
+                { role: 'user', content: `Write ${count} ${type === 'tf' ? 'true/false' : 'multiple-choice'} questions about ${topic} from this source:\n\n${context}` }
+            ], 300);
+            const data = JSON.parse(answer.replace(/^```(?:json)?\s*|\s*```$/g, ''));
+            if (!Array.isArray(data.questions) || !data.questions.length) throw new Error('The AI returned no quiz questions. Try again.');
+            questions = data.questions.slice(0, count).map(question => {
+                if (!question.q || !Array.isArray(question.options) || !Number.isInteger(question.correctIndex) || !question.options[question.correctIndex]) {
+                    throw new Error('The AI returned an invalid question format. Try again.');
+                }
+                return question;
+            });
+            answers = new Array(questions.length).fill(null);
+            index = 0;
+            loading.classList.add('hidden');
+            play.classList.remove('hidden');
+            renderQuestion();
+        } catch (error) {
+            loading.classList.add('hidden');
+            empty.classList.remove('hidden');
+            showToast(error.message);
+        } finally {
+            button.disabled = false;
+        }
+    });
+
+    function renderQuestion() {
+        const question = questions[index];
+        document.getElementById('quiz-q-counter').textContent = `Question ${index + 1} of ${questions.length}`;
+        document.getElementById('quiz-progress-fill').style.width = `${((index + 1) / questions.length) * 100}%`;
+        document.getElementById('quiz-question-text').textContent = question.q;
+        const options = document.getElementById('quiz-options-list');
+        options.replaceChildren();
+        question.options.forEach((value, optionIndex) => {
+            const button = document.createElement('button');
+            button.className = 'quiz-option';
+            button.textContent = value;
+            if (answers[index] !== null) {
+                button.disabled = true;
+                if (optionIndex === question.correctIndex) button.classList.add('correct');
+                else if (optionIndex === answers[index]) button.classList.add('incorrect');
+            } else {
+                button.addEventListener('click', () => {
+                    answers[index] = optionIndex;
+                    renderQuestion();
+                });
+            }
+            options.appendChild(button);
+        });
+        document.getElementById('quiz-btn-prev').disabled = index === 0;
+        document.getElementById('quiz-btn-next').innerHTML = index === questions.length - 1 ? 'Finish Test <i data-lucide="check"></i>' : 'Next Question <i data-lucide="chevron-right"></i>';
+        renderIcons();
+    }
+
+    document.getElementById('quiz-btn-next').addEventListener('click', () => {
+        if (answers[index] === null) return showToast('Choose an answer before continuing.');
+        if (index < questions.length - 1) {
+            index += 1;
+            renderQuestion();
+        } else finishQuiz();
+    });
+    document.getElementById('quiz-btn-prev').addEventListener('click', () => {
+        if (index > 0) {
+            index -= 1;
+            renderQuestion();
+        }
+    });
+    function finishQuiz() {
+        const score = questions.reduce((total, question, questionIndex) => total + (answers[questionIndex] === question.correctIndex ? 1 : 0), 0);
+        const percent = Math.round(score / questions.length * 100);
+        document.getElementById('results-score').textContent = score;
+        document.getElementById('results-total').textContent = questions.length;
+        document.getElementById('results-percentage').textContent = `${percent}% Mastery`;
+        document.getElementById('results-feedback').textContent = percent >= 80 ? 'Excellent work. Review any questions you missed and keep it up.' : percent >= 50 ? 'Good progress. Review the source notes and try again.' : 'Keep practicing. Revisit the document and generate another quiz.';
+        quizSubject.quizzes.push({ score, total: questions.length, date: new Date().toISOString() });
+        markStudyActivity(quizSubject);
+        play.classList.add('hidden');
+        results.classList.remove('hidden');
+        refreshAnalytics();
+    }
+    document.getElementById('quiz-btn-retry').addEventListener('click', () => {
+        answers = new Array(questions.length).fill(null);
+        index = 0;
+        results.classList.add('hidden');
+        play.classList.remove('hidden');
+        renderQuestion();
+    });
+    document.getElementById('quiz-btn-back-settings').addEventListener('click', () => {
+        results.classList.add('hidden');
+        empty.classList.remove('hidden');
+    });
+}
+
+function renderFlashcards() {
+    const cards = subject().flashcards;
+    const list = document.getElementById('deck-items-list');
+    list.replaceChildren();
+    if (!cards.length) {
+        list.innerHTML = '<p class="flashcards-empty">Generate cards from an uploaded document to start studying.</p>';
+        document.getElementById('player-deck-title').textContent = 'No deck yet';
+        document.getElementById('player-progress-label').textContent = '0 cards';
+        document.getElementById('card-front-text').textContent = 'Generate flashcards';
+        document.getElementById('card-back-text').textContent = 'Upload a document and use the button to create your first deck.';
+        document.getElementById('flashcard-interactive-el').classList.remove('flipped');
+        return;
+    }
+    const deck = document.createElement('div');
+    deck.className = 'deck-item active';
+    deck.innerHTML = `<div class="deck-icon"><i data-lucide="layers"></i></div><div class="deck-info"><h4 class="deck-name">${escapeHTML(subject().name)} review</h4><span class="deck-count-lbl">${cards.length} cards • Active Recall</span></div>`;
+    list.appendChild(deck);
+    renderCardAt(window.aetherCardIndex || 0);
+    renderIcons();
+}
+
+function renderCardAt(index) {
+    const cards = subject().flashcards;
+    if (!cards.length) return;
+    window.aetherCardIndex = (index + cards.length) % cards.length;
+    const card = cards[window.aetherCardIndex];
+    document.getElementById('player-deck-title').textContent = `${subject().name} review`;
+    document.getElementById('player-progress-label').textContent = `Card ${window.aetherCardIndex + 1} of ${cards.length}`;
+    document.getElementById('card-front-text').textContent = card.term;
+    document.getElementById('card-back-text').textContent = card.definition;
+    document.getElementById('flashcard-interactive-el').classList.remove('flipped');
+    document.getElementById('fcard-stat-easy').textContent = subject().cardGrades.easy;
+    document.getElementById('fcard-stat-again').textContent = subject().cardGrades.hard;
+}
+
+function initFlashcards() {
+    const card = document.getElementById('flashcard-interactive-el');
+    card.addEventListener('click', () => card.classList.toggle('flipped'));
+    document.getElementById('card-btn-next').addEventListener('click', () => renderCardAt((window.aetherCardIndex || 0) + 1));
+    document.getElementById('card-btn-prev').addEventListener('click', () => renderCardAt((window.aetherCardIndex || 0) - 1));
+    document.querySelectorAll('.btn-grade').forEach(button => button.addEventListener('click', () => {
+        const grade = button.dataset.grade;
+        if (grade === 'easy') subject().cardGrades.easy += 1;
+        else subject().cardGrades.hard += 1;
+        markStudyActivity();
+        renderCardAt(window.aetherCardIndex || 0);
+        if (grade === 'easy') renderCardAt((window.aetherCardIndex || 0) + 1);
+    }));
+    document.getElementById('create-deck-btn').addEventListener('click', async event => {
+        const button = event.currentTarget;
+        const targetSubject = subject();
+        const doc = targetSubject.documents[0];
+        if (!doc) return showToast('Upload a document before creating flashcards.');
+        button.disabled = true;
+        const original = button.innerHTML;
+        button.innerHTML = '<span class="spinner" style="width:16px;height:16px"></span> Creating…';
+        try {
+            const answer = await requestAI([
+                { role: 'system', content: 'Make concise active-recall flashcards from the source. Return only JSON: {"cards":[{"term":"...","definition":"..."}]}. Create 8 to 12 useful cards.' },
+                { role: 'user', content: documentContext(doc) }
+            ], 250);
+            const data = JSON.parse(answer.replace(/^```(?:json)?\s*|\s*```$/g, ''));
+            if (!Array.isArray(data.cards) || !data.cards.length || data.cards.some(item => !item.term || !item.definition)) throw new Error('The AI returned invalid flashcards. Try again.');
+            targetSubject.flashcards = data.cards;
+            window.aetherCardIndex = 0;
+            saveState();
+            if (subject() === targetSubject) renderFlashcards();
+            showToast(`${data.cards.length} flashcards created.`);
+        } catch (error) {
+            showToast(error.message);
+        } finally {
+            button.disabled = false;
+            button.innerHTML = original;
+            renderIcons();
+        }
+    });
+}
+
+function refreshAnalytics() {
+    const current = subject();
+    const total = current.quizzes.reduce((sum, quiz) => sum + quiz.total, 0);
+    const correct = current.quizzes.reduce((sum, quiz) => sum + quiz.score, 0);
+    document.getElementById('stat-hours').textContent = `${(current.studySeconds / 3600).toFixed(1)} hrs`;
+    document.getElementById('stat-quizzes').textContent = `${current.quizzes.length} Quizzes`;
+    document.getElementById('stat-accuracy').textContent = `${total ? Math.round(correct / total * 100) : 0}%`;
+    const dates = new Set(current.studyDates);
+    let streak = 0;
+    const cursor = new Date();
+    while (dates.has(cursor.toISOString().slice(0, 10))) {
+        streak += 1;
+        cursor.setDate(cursor.getDate() - 1);
+    }
+    document.getElementById('stat-streak').textContent = `${streak} ${streak === 1 ? 'Day' : 'Days'}`;
+
+    const barRects = Array.from(document.querySelectorAll('.svg-bar-chart rect.chart-bar'));
+    const dayValues = [];
+    for (let offset = 6; offset >= 0; offset -= 1) {
+        const day = new Date();
+        day.setDate(day.getDate() - offset);
+        dayValues.push(current.dailyStudySeconds?.[day.toISOString().slice(0, 10)] || 0);
+    }
+    const maxSeconds = Math.max(3600, ...dayValues);
+    barRects.forEach((rect, index) => {
+        const height = Math.max(dayValues[index] ? 4 : 0, Math.round(dayValues[index] / maxSeconds * 150));
+        rect.setAttribute('y', String(180 - height));
+        rect.setAttribute('height', String(height));
+        rect.setAttribute('aria-label', `${(dayValues[index] / 3600).toFixed(1)} study hours`);
+    });
+
+    const recent = current.quizzes.slice(-5);
+    const points = recent.map((quiz, index) => {
+        const x = 50 + index * 70;
+        const y = 170 - (quiz.total ? quiz.score / quiz.total : 0) * 150;
+        return { x, y };
+    });
+    const chart = document.querySelector('.svg-line-chart');
+    const path = chart.querySelector('path');
+    path.setAttribute('d', points.length > 1 ? points.map((point, index) => `${index ? 'L' : 'M'} ${point.x} ${point.y}`).join(' ') : '');
+    chart.querySelectorAll('circle').forEach((circle, index) => {
+        const point = points[index];
+        circle.style.display = point ? '' : 'none';
+        if (point) {
+            circle.setAttribute('cx', String(point.x));
+            circle.setAttribute('cy', String(point.y));
+        }
+    });
+    chart.querySelectorAll('text').forEach((label, index) => {
+        if (index < 5) label.textContent = recent[index] ? `Quiz ${current.quizzes.length - recent.length + index + 1}` : '';
+    });
+    const weekdayLabels = document.querySelectorAll('.svg-bar-chart text');
+    const weekdays = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+    weekdayLabels.forEach((label, index) => {
+        if (index < 7) {
+            const day = new Date();
+            day.setDate(day.getDate() - (6 - index));
+            label.textContent = weekdays[day.getDay()];
+        }
+    });
+}
+
+function renderSubjects() {
+    const select = document.getElementById('subject-select');
+    select.replaceChildren();
+    appState.subjects.forEach(item => select.add(new Option(item.name, item.id)));
+    select.value = appState.activeSubjectId;
+}
+
+function switchSubject(id) {
+    appState.activeSubjectId = id;
+    activeStudyStartedAt = Date.now();
+    saveState();
+    renderSubjects();
+    renderDocuments();
+    renderChat();
+    renderSavedSummary();
+    renderFlashcards();
+    refreshCredits();
+    refreshAnalytics();
+}
+
+function initSubjects() {
+    document.getElementById('subject-select').addEventListener('change', event => switchSubject(event.target.value));
+    document.getElementById('create-subject-btn').addEventListener('click', () => {
+        const name = window.prompt('Name your subject:');
+        if (!name || !name.trim()) return;
+        const cleanName = name.trim().slice(0, 50);
+        if (appState.subjects.some(item => item.name.toLowerCase() === cleanName.toLowerCase())) return showToast('A subject with that name already exists.');
+        const created = createSubject(cleanName);
+        appState.subjects.push(created);
+        appState.activeSubjectId = created.id;
+        switchSubject(created.id);
+    });
+}
+
+function initAccount() {
+    const apiModal = document.getElementById('api-key-modal');
+    document.getElementById('api-key-btn').addEventListener('click', () => {
+        document.getElementById('api-key-input').value = localStorage.getItem(API_KEY_STORAGE) || '';
+        openDialog('api-key-modal');
+    });
+    document.getElementById('save-api-key-btn').addEventListener('click', () => {
+        const key = document.getElementById('api-key-input').value.trim();
+        if (!key) return showToast('Enter an API key, or use “Remove key” to clear it.');
+        localStorage.setItem(API_KEY_STORAGE, key);
+        apiModal.close();
+        showToast('API key saved in this browser.');
+    });
+    document.getElementById('remove-api-key-btn').addEventListener('click', () => {
+        localStorage.removeItem(API_KEY_STORAGE);
+        document.getElementById('api-key-input').value = '';
+        apiModal.close();
+        showToast('API key removed.');
+    });
+    document.querySelector('.topbar-icon-btn[aria-label="Notifications"]').addEventListener('click', () => {
+        const count = subject().documents.length;
+        document.getElementById('notifications-content').textContent = count
+            ? `You have ${count} document${count === 1 ? '' : 's'} in ${subject().name}. Your study data is saved in this browser.`
+            : 'No documents yet. Upload a PDF, DOCX, or TXT file in the Study Library to get started.';
+        openDialog('notifications-modal');
+    });
+    document.getElementById('close-notifications-btn').addEventListener('click', () => document.getElementById('notifications-modal').close());
+    document.getElementById('dashboard-upgrade-btn').addEventListener('click', () => openDialog('upgrade-modal'));
+    document.getElementById('upgrade-add-key-btn').addEventListener('click', () => {
+        document.getElementById('upgrade-modal').close();
+        document.getElementById('api-key-btn').click();
+    });
+    document.getElementById('dashboard-signout-btn').addEventListener('click', () => openDialog('signout-modal'));
+    document.getElementById('cancel-signout-btn').addEventListener('click', () => document.getElementById('signout-modal').close());
+    document.getElementById('confirm-signout-btn').addEventListener('click', () => {
+        document.getElementById('signout-modal').close();
+        document.getElementById('dashboard-view').classList.add('hidden');
+        document.getElementById('dashboard-view').classList.remove('active');
+        document.getElementById('landing-view').classList.remove('hidden');
+        document.getElementById('landing-view').classList.add('active');
+    });
+}
+
+function switchView(viewId) {
+    document.querySelectorAll('.app-view').forEach(view => {
+        view.classList.add('hidden');
+        view.classList.remove('active');
+    });
+    const view = document.getElementById(viewId);
+    if (view) {
+        view.classList.remove('hidden');
+        view.classList.add('active');
+    }
+    if (viewId === 'dashboard-view') {
+        activeStudyStartedAt = Date.now();
+        renderSubjects();
+        renderDocuments();
+        renderChat();
+        renderSavedSummary();
+        renderFlashcards();
+        refreshCredits();
+        refreshAnalytics();
+    }
     window.scrollTo(0, 0);
 }
 
-function initNavigation() {
-    // Navigation events to login
+function initAuthAndNavigation() {
+    const signupOnly = document.querySelectorAll('.signup-only');
+    const signinOnly = document.querySelectorAll('.signin-only');
+    const toggle = document.getElementById('auth-toggle-link');
+    const form = document.getElementById('auth-form-el');
+    let signup = false;
+    function setSignup(value) {
+        signup = value;
+        document.getElementById('auth-title-text').textContent = signup ? 'Create Account' : 'Welcome Back';
+        document.getElementById('auth-subtitle-text').textContent = signup ? 'Start your study workspace' : 'Log in to enter your cognitive study workspace';
+        document.getElementById('auth-submit-btn').textContent = signup ? 'Create Account' : 'Sign In';
+        document.getElementById('auth-toggle-desc').textContent = signup ? 'Already have an account?' : "Don't have an account?";
+        toggle.textContent = signup ? 'Sign In' : 'Sign Up';
+        signupOnly.forEach(node => node.classList.toggle('hidden', !signup));
+        signinOnly.forEach(node => node.classList.toggle('hidden', signup));
+        document.getElementById('signup-name').required = signup;
+        document.getElementById('signup-agree').required = signup;
+    }
+    toggle.addEventListener('click', event => {
+        event.preventDefault();
+        setSignup(!signup);
+    });
+    form.addEventListener('submit', event => {
+        event.preventDefault();
+        const email = document.getElementById('auth-email').value.trim();
+        const name = signup ? document.getElementById('signup-name').value.trim() : email.split('@')[0];
+        appState.profile = { email, name: name || 'Learner' };
+        document.getElementById('user-display-name').textContent = appState.profile.name;
+        document.getElementById('user-display-email').textContent = email;
+        document.getElementById('user-display-avatar').textContent = appState.profile.name.slice(0, 2).toUpperCase();
+        saveState();
+        switchView('dashboard-view');
+    });
+    document.getElementById('btn-google-auth').addEventListener('click', () => showToast('Google sign-in is not connected in this browser-only app. Use email sign-in instead.'));
     document.getElementById('nav-signin-btn').addEventListener('click', () => {
-        isSignUpMode = false;
-        switchView('auth-view');
-        // Ensure sign-in mode shows up
-        document.getElementById('auth-toggle-link').click();
-        document.getElementById('auth-toggle-link').click(); // toggle twice to force correct state
-    });
-
-    document.getElementById('nav-getstarted-btn').addEventListener('click', () => {
-        switchView('auth-view');
-        // Ensure sign-up mode shows up
-        if (!isSignUpMode) {
-            document.getElementById('auth-toggle-link').click();
-        }
-    });
-
-    document.getElementById('hero-get-started').addEventListener('click', () => {
-        switchView('auth-view');
-        if (!isSignUpMode) {
-            document.getElementById('auth-toggle-link').click();
-        }
-    });
-
-    document.getElementById('hl-card-cta').addEventListener('click', () => {
+        setSignup(false);
         switchView('auth-view');
     });
-
-    document.getElementById('pricing-free-cta').addEventListener('click', () => {
+    ['nav-getstarted-btn', 'hero-get-started', 'pricing-pro-cta'].forEach(id => document.getElementById(id).addEventListener('click', () => {
+        setSignup(true);
         switchView('auth-view');
-    });
-
-    document.getElementById('pricing-pro-cta').addEventListener('click', () => {
+    }));
+    ['hl-card-cta', 'pricing-free-cta'].forEach(id => document.getElementById(id).addEventListener('click', () => {
+        setSignup(true);
         switchView('auth-view');
-        if (!isSignUpMode) {
-            document.getElementById('auth-toggle-link').click();
-        }
+    }));
+    document.getElementById('auth-back-btn').addEventListener('click', () => switchView('landing-view'));
+    document.getElementById('hero-watch-demo').addEventListener('click', () => document.getElementById('preview-section').scrollIntoView({ behavior: 'smooth' }));
+    document.querySelectorAll('.feature-link[data-target]').forEach(link => link.addEventListener('click', () => {
+        setSignup(false);
+        switchView('auth-view');
+    }));
+    document.querySelectorAll('.faq-question').forEach(question => question.addEventListener('click', () => {
+        const item = question.closest('.faq-item');
+        const wasActive = item.classList.contains('active');
+        document.querySelectorAll('.faq-item').forEach(other => other.classList.remove('active'));
+        if (!wasActive) item.classList.add('active');
+    }));
+    document.getElementById('pricing-toggle').addEventListener('change', event => {
+        document.getElementById('price-pro').textContent = event.target.checked ? '7' : '9';
+        document.getElementById('period-pro').textContent = event.target.checked ? '/month, billed yearly' : '/month';
     });
-
-    document.getElementById('auth-back-btn').addEventListener('click', () => {
-        switchView('landing-view');
+    document.querySelectorAll('.sidebar-link').forEach(link => link.addEventListener('click', event => {
+        event.preventDefault();
+        document.querySelectorAll('.sidebar-link').forEach(item => item.classList.remove('active'));
+        link.classList.add('active');
+        document.querySelectorAll('.dash-view-content').forEach(view => view.classList.remove('active'));
+        document.getElementById(`dash-${link.dataset.view}-view`).classList.add('active');
+        document.querySelector('.dashboard-sidebar').classList.remove('mobile-open');
+        renderIcons();
+    }));
+    document.getElementById('dashboard-menu-btn').addEventListener('click', () => {
+        document.querySelector('.dashboard-sidebar').classList.toggle('mobile-open');
     });
-
-    document.getElementById('dashboard-signout-btn').addEventListener('click', () => {
-        switchView('landing-view');
+    window.addEventListener('scroll', () => document.querySelector('.navbar')?.classList.toggle('scrolled', window.scrollY > 20));
+    document.getElementById('mobile-toggle').addEventListener('click', () => {
+        const links = document.querySelector('.nav-links');
+        links.style.display = links.style.display === 'flex' ? '' : 'flex';
+        links.style.flexDirection = 'column';
     });
+}
 
-    // Mobile Navbar Menu Toggle
-    const mobileToggle = document.getElementById('mobile-toggle');
-    const navLinks = document.querySelector('.nav-links');
-    if (mobileToggle) {
-        mobileToggle.addEventListener('click', () => {
-            const isVisible = navLinks.style.display === 'flex';
-            if (isVisible) {
-                navLinks.style.display = 'none';
-            } else {
-                navLinks.style.display = 'flex';
-                navLinks.style.flexDirection = 'column';
-                navLinks.style.position = 'absolute';
-                navLinks.style.top = '70px';
-                navLinks.style.left = '0';
-                navLinks.style.width = '100%';
-                navLinks.style.backgroundColor = 'var(--bg-white)';
-                navLinks.style.padding = '20px';
-                navLinks.style.borderBottom = '1px solid var(--border-light)';
-                navLinks.style.boxShadow = 'var(--shadow-md)';
-                navLinks.style.gap = '16px';
+document.addEventListener('DOMContentLoaded', () => {
+    initAuthAndNavigation();
+    initSubjects();
+    initAccount();
+    initUpload();
+    initChat();
+    initSummarizer();
+    initQuiz();
+    initFlashcards();
+    renderSubjects();
+    renderDocuments();
+    renderChat();
+    renderFlashcards();
+    refreshCredits();
+    refreshAnalytics();
+    renderIcons();
+    setInterval(() => {
+        const dashboardVisible = document.getElementById('dashboard-view').classList.contains('active') && document.visibilityState === 'visible';
+        if (dashboardVisible) {
+            const elapsed = Math.floor((Date.now() - activeStudyStartedAt) / 1000);
+            if (elapsed >= 60) {
+                const current = subject();
+                current.studySeconds += elapsed;
+                const today = new Date().toISOString().slice(0, 10);
+                current.dailyStudySeconds = current.dailyStudySeconds || {};
+                current.dailyStudySeconds[today] = (current.dailyStudySeconds[today] || 0) + elapsed;
+                activeStudyStartedAt = Date.now();
+                markStudyActivity();
+                refreshAnalytics();
             }
-        });
-    }
-
-    // Handle Landing page feature-link redirection (auto redirects to sign up)
-    const featureLinks = document.querySelectorAll('.feature-link');
-    featureLinks.forEach(link => {
-        link.addEventListener('click', () => {
-            switchView('auth-view');
-        });
-    });
-
-    // Handle Watch Demo CTA
-    document.getElementById('hero-watch-demo').addEventListener('click', () => {
-        // Smooth scroll to Interactive Preview section
-        document.getElementById('preview-section').scrollIntoView({ behavior: 'smooth' });
-    });
-}
-
-/* ==========================================================================
-   AI DASHBOARD CONTROLLERS
-   ========================================================================== */
-function initDashboard() {
-    // 1. Sidebar views manager
-    const sidebarLinks = document.querySelectorAll('.sidebar-link');
-    const dashViews = document.querySelectorAll('.dash-view-content');
-
-    sidebarLinks.forEach(link => {
-        link.addEventListener('click', (e) => {
-            e.preventDefault();
-            const viewTarget = link.getAttribute('data-view');
-            
-            // Switch active link
-            sidebarLinks.forEach(l => l.classList.remove('active'));
-            link.classList.add('active');
-
-            // Switch sub-view visible container
-            dashViews.forEach(v => v.classList.remove('active'));
-            
-            let targetElId = 'dash-chat-view';
-            if (viewTarget === 'summarizer') targetElId = 'dash-summarizer-view';
-            else if (viewTarget === 'quiz') targetElId = 'dash-quiz-view';
-            else if (viewTarget === 'flashcards') targetElId = 'dash-flashcards-view';
-            else if (viewTarget === 'analytics') targetElId = 'dash-analytics-view';
-
-            const activeViewEl = document.getElementById(targetElId);
-            if (activeViewEl) {
-                activeViewEl.classList.add('active');
-            }
-            lucide.createIcons();
-        });
-    });
-
-    // 2. Chat Module
-    initChatModule();
-
-    // 3. Upload File / Dropzone Module
-    initUploadModule();
-
-    // 4. Notes Summarizer Module
-    initSummarizerModule();
-
-    // 5. Quiz Generator Module
-    initQuizModule();
-
-    // 6. Flashcard Player Module
-    initFlashcardsModule();
-}
-
-/* --------------------------------------------------------------------------
-   DASHBOARD CHAT MODULE
-   -------------------------------------------------------------------------- */
-const chatbotDatabase = {
-    cellDivision: "I have successfully processed your cell division file. Mitosis divides somatic cells into 2 identical diploid cells, whereas Meiosis splits germ cells into 4 unique haploid gametes. Ask me details on stages (Prophase, Metaphase, Anaphase, Telophase).",
-    mitosisPhases: "Mitosis has four main stages:\n1. **Prophase**: Chromosomes condense, spindle forms.\n2. **Metaphase**: Chromosomes line up along the equator (Metaphase plate).\n3. **Anaphase**: Sister chromatids are pulled apart to opposite poles.\n4. **Telophase**: Nuclear envelopes reform around chromosomes.",
-    sortingAlgo: "Sorting algorithms arrange items in an order. Standard methods include:\n- **Bubble Sort**: Simple, O(n^2), swaps adjacent elements.\n- **Quick Sort**: Divide-and-conquer, average O(n log n), worst-case O(n^2).\n- **Merge Sort**: Stable, guaranteed O(n log n), splits lists in halves.",
-    genericStudy: "That's an excellent studying question! The best way to lock this information in is to generate a custom quiz or active recall flashcards using the side menus. Would you like to review notes on cell structures or coding logic?",
-    defaultReply: "Interesting question! Based on active syllabus objectives, I suggest summarizing this concept or reviewing active cards. What specific topic should we focus on next?"
-};
-
-function initChatModule() {
-    const chatForm = document.getElementById('chat-input-form');
-    const chatTextbox = document.getElementById('chat-textbox');
-    const chatStream = document.getElementById('chat-messages-stream');
-    const clearChatBtn = document.getElementById('clear-chat-btn');
-    const quickPrompts = document.querySelectorAll('.q-prompt-btn');
-
-    // Send Message Trigger
-    chatForm.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const rawText = chatTextbox.value.trim();
-        if (!rawText) return;
-
-        sendMessageUser(rawText);
-        chatTextbox.value = '';
-        
-        // Trigger AI reply
-        triggerChatbotReply(rawText);
-    });
-
-    // Handle textbox resizing
-    chatTextbox.addEventListener('input', () => {
-        chatTextbox.style.height = 'auto';
-        chatTextbox.style.height = (chatTextbox.scrollHeight) + 'px';
-    });
-
-    // Handle Quick Prompt Buttons
-    quickPrompts.forEach(btn => {
-        btn.addEventListener('click', () => {
-            const promptText = btn.textContent;
-            sendMessageUser(promptText);
-            triggerChatbotReply(promptText);
-        });
-    });
-
-    // Clear Chat Handler
-    clearChatBtn.addEventListener('click', () => {
-        chatStream.innerHTML = `
-            <div class="message system-msg">
-                <div class="msg-avatar"><i data-lucide="sparkles"></i></div>
-                <div class="msg-content">
-                    <p><strong>Chat Cleared.</strong> Ask me anything or select a prompt below to restart the tutoring session.</p>
-                    <div class="quick-prompts">
-                        <button class="q-prompt-btn">Explain photosynthesis simply</button>
-                        <button class="q-prompt-btn">Create a 5-step CS study plan</button>
-                        <button class="q-prompt-btn">What is a quadratic residue?</button>
-                    </div>
-                </div>
-            </div>
-        `;
-        // Refresh prompt event listeners for newly injected buttons
-        const newPrompts = chatStream.querySelectorAll('.q-prompt-btn');
-        newPrompts.forEach(p => {
-            p.addEventListener('click', () => {
-                const promptText = p.textContent;
-                sendMessageUser(promptText);
-                triggerChatbotReply(promptText);
-            });
-        });
-        lucide.createIcons();
-    });
-
-    function sendMessageUser(text) {
-        const msgNode = document.createElement('div');
-        msgNode.className = 'message user-msg';
-        msgNode.innerHTML = `
-            <div class="msg-avatar"><i data-lucide="user"></i></div>
-            <div class="msg-content">
-                <p>${escapeHTML(text)}</p>
-            </div>
-        `;
-        chatStream.appendChild(msgNode);
-        scrollToBottom();
-        lucide.createIcons();
-    }
-
-    function scrollToBottom() {
-        chatStream.scrollTop = chatStream.scrollHeight;
-    }
-}
-
-function escapeHTML(str) {
-    return str.replace(/[&<>'"]/g, 
-        tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag)
-    );
-}
-
-// Global active file indicator
-let activeParsedFile = "Biology Unit 2 - Mitosis.pdf";
-
-function triggerChatbotReply(userQuery) {
-    const chatStream = document.getElementById('chat-messages-stream');
-    
-    // Create typing bubble
-    const typingNode = document.createElement('div');
-    typingNode.className = 'message system-msg temp-typing';
-    typingNode.innerHTML = `
-        <div class="msg-avatar"><i data-lucide="sparkles"></i></div>
-        <div class="msg-content">
-            <div class="spinner" style="width: 14px; height: 14px; border-width: 2px;"></div>
-        </div>
-    `;
-    chatStream.appendChild(typingNode);
-    chatStream.scrollTop = chatStream.scrollHeight;
-    lucide.createIcons();
-
-    // Formulate answer based on text matching
-    let replyText = chatbotDatabase.defaultReply;
-    const queryLower = userQuery.toLowerCase();
-
-    if (queryLower.includes('mitosis') || queryLower.includes('cell') || queryLower.includes('division')) {
-        if (queryLower.includes('stage') || queryLower.includes('phase') || queryLower.includes('difference') || queryLower.includes('explain')) {
-            replyText = chatbotDatabase.mitosisPhases;
         } else {
-            replyText = chatbotDatabase.cellDivision;
+            activeStudyStartedAt = Date.now();
         }
-    } else if (queryLower.includes('sort') || queryLower.includes('algorithm') || queryLower.includes('quick') || queryLower.includes('merge')) {
-        replyText = chatbotDatabase.sortingAlgo;
-    } else if (queryLower.includes('study') || queryLower.includes('plan') || queryLower.includes('how to')) {
-        replyText = chatbotDatabase.genericStudy;
+    }, 60000);
+    if (appState.profile) {
+        document.getElementById('user-display-name').textContent = appState.profile.name;
+        document.getElementById('user-display-email').textContent = appState.profile.email;
+        document.getElementById('user-display-avatar').textContent = appState.profile.name.slice(0, 2).toUpperCase();
     }
-
-    // Delay writing reply
-    setTimeout(() => {
-        // Remove typing bubble
-        const tempBubble = chatStream.querySelector('.temp-typing');
-        if (tempBubble) chatStream.removeChild(tempBubble);
-
-        const msgNode = document.createElement('div');
-        msgNode.className = 'message system-msg';
-        
-        // Convert double stars to bold tags
-        let formattedText = escapeHTML(replyText).replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
-        // Convert lines to breaks
-        formattedText = formattedText.replace(/\n/g, '<br>');
-
-        msgNode.innerHTML = `
-            <div class="msg-avatar"><i data-lucide="bot"></i></div>
-            <div class="msg-content">
-                <p>${formattedText}</p>
-            </div>
-        `;
-        chatStream.appendChild(msgNode);
-        chatStream.scrollTop = chatStream.scrollHeight;
-        lucide.createIcons();
-
-        // Increment token count simulator
-        incrementTokenCredits(150);
-    }, 1500);
-}
-
-function incrementTokenCredits(amount) {
-    const tokenCountEl = document.getElementById('token-count');
-    const progressFill = document.querySelector('.token-progress-fill');
-    
-    let currentTokens = parseInt(tokenCountEl.textContent.replace(/,/g, ''));
-    let newTokens = currentTokens + amount;
-    
-    if (newTokens > 10000) newTokens = 10000;
-    
-    tokenCountEl.textContent = newTokens.toLocaleString();
-    const percent = Math.round((newTokens / 10000) * 100);
-    document.querySelector('.token-limit-widget .percent').textContent = percent + '%';
-    progressFill.style.width = percent + '%';
-}
-
-/* --------------------------------------------------------------------------
-   UPLOAD PDF / DROPAREA MODULE
-   -------------------------------------------------------------------------- */
-function initUploadModule() {
-    const dropzone = document.getElementById('upload-dropzone');
-    const fileInput = document.getElementById('dropzone-file-input');
-    const chatAttachBtn = document.getElementById('chat-attach-btn');
-    const chatFileAttach = document.getElementById('chat-file-attach');
-    const progressCard = document.getElementById('upload-progress-card');
-    const progressFill = document.getElementById('upload-progress-fill');
-    const progressPercent = document.getElementById('upload-percent');
-    const fileNameEl = document.getElementById('uploading-file-name');
-    const statusTextEl = document.getElementById('upload-status-text');
-    const libraryList = document.getElementById('library-list-el');
-    const libraryCount = document.getElementById('library-count');
-
-    // Trigger select dialog
-    dropzone.addEventListener('click', () => {
-        fileInput.click();
-    });
-
-    fileInput.addEventListener('change', (e) => {
-        if (e.target.files.length > 0) {
-            handleUploadedFile(e.target.files[0]);
-        }
-    });
-
-    // Chat paperclip trigger
-    chatAttachBtn.addEventListener('click', () => {
-        chatFileAttach.click();
-    });
-
-    chatFileAttach.addEventListener('change', (e) => {
-        if (e.target.files.length > 0) {
-            handleUploadedFile(e.target.files[0]);
-        }
-    });
-
-    // Drag-and-drop actions
-    ['dragenter', 'dragover'].forEach(eventName => {
-        dropzone.addEventListener(eventName, (e) => {
-            e.preventDefault();
-            dropzone.style.borderColor = 'var(--accent-hover)';
-            dropzone.style.backgroundColor = 'var(--bg-secondary)';
-        }, false);
-    });
-
-    ['dragleave', 'drop'].forEach(eventName => {
-        dropzone.addEventListener(eventName, (e) => {
-            e.preventDefault();
-            dropzone.style.borderColor = 'rgba(96, 165, 250, 0.4)';
-            dropzone.style.backgroundColor = '#FAFCFF';
-        }, false);
-    });
-
-    dropzone.addEventListener('drop', (e) => {
-        const dt = e.dataTransfer;
-        const files = dt.files;
-        if (files.length > 0) {
-            handleUploadedFile(files[0]);
-        }
-    });
-
-    function handleUploadedFile(file) {
-        // Toggle dropzone view and load view
-        dropzone.classList.add('hidden');
-        progressCard.classList.remove('hidden');
-        
-        fileNameEl.textContent = file.name;
-        progressFill.style.width = '0%';
-        progressPercent.textContent = '0%';
-        statusTextEl.textContent = "Uploading file contents...";
-
-        let percent = 0;
-        const uploadInterval = setInterval(() => {
-            percent += 10;
-            progressFill.style.width = percent + '%';
-            progressPercent.textContent = percent + '%';
-
-            if (percent === 50) {
-                statusTextEl.textContent = "OCR scanning and text parsing...";
-            }
-            if (percent === 80) {
-                statusTextEl.textContent = "Formulating flashcards and index maps...";
-            }
-
-            if (percent >= 100) {
-                clearInterval(uploadInterval);
-                setTimeout(() => {
-                    progressCard.classList.add('hidden');
-                    dropzone.classList.remove('hidden');
-                    
-                    // Add file to library DOM
-                    addNewFileToLibrary(file);
-                }, 500);
-            }
-        }, 150);
-    }
-
-    function addNewFileToLibrary(file) {
-        activeParsedFile = file.name;
-        const fileSizeMB = (file.size / (1024 * 1024)).toFixed(1);
-        
-        // Remove default-doc if exists
-        const defaultDoc = document.getElementById('default-doc-item');
-        if (defaultDoc) {
-            defaultDoc.classList.remove('default-doc');
-        }
-
-        const newDocNode = document.createElement('div');
-        newDocNode.className = 'document-item';
-        newDocNode.innerHTML = `
-            <div class="doc-icon"><i data-lucide="file-text"></i></div>
-            <div class="doc-details">
-                <h5 class="doc-name" title="${escapeHTML(file.name)}">${escapeHTML(file.name)}</h5>
-                <span class="doc-meta">${fileSizeMB} MB • Active recall generated</span>
-            </div>
-            <button class="doc-action-btn delete-doc" title="Remove Document">
-                <i data-lucide="x"></i>
-            </button>
-        `;
-        libraryList.appendChild(newDocNode);
-        
-        const count = libraryList.querySelectorAll('.document-item').length;
-        libraryCount.textContent = `${count} file${count > 1 ? 's' : ''} loaded`;
-        
-        // Register delete handler
-        newDocNode.querySelector('.delete-doc').addEventListener('click', (e) => {
-            e.stopPropagation();
-            libraryList.removeChild(newDocNode);
-            const updateCount = libraryList.querySelectorAll('.document-item').length;
-            libraryCount.textContent = `${updateCount} file${updateCount > 1 ? 's' : ''} loaded`;
-            
-            if (updateCount === 0) {
-                activeParsedFile = null;
-            }
-        });
-
-        // Trigger bot alert message in chat
-        const chatStream = document.getElementById('chat-messages-stream');
-        const alertNode = document.createElement('div');
-        alertNode.className = 'message system-msg';
-        alertNode.innerHTML = `
-            <div class="msg-avatar"><i data-lucide="bot"></i></div>
-            <div class="msg-content">
-                <p>I have processed **${escapeHTML(file.name)}** successfully! I've loaded the study model. You can now request summaries, study guides, or custom quizzes based on this file.</p>
-            </div>
-        `;
-        chatStream.appendChild(alertNode);
-        chatStream.scrollTop = chatStream.scrollHeight;
-
-        // Populate Summarizer select menu
-        const sumSelect = document.getElementById('summarizer-doc-select');
-        const option = document.createElement('option');
-        option.value = file.name;
-        option.textContent = `${file.name} (${fileSizeMB} MB)`;
-        sumSelect.appendChild(option);
-
-        // Populate Quiz select menu
-        const quizSelect = document.getElementById('quiz-doc-select');
-        const qOption = document.createElement('option');
-        qOption.value = file.name;
-        qOption.textContent = `Active PDF: ${file.name}`;
-        quizSelect.insertBefore(qOption, quizSelect.firstChild);
-        quizSelect.value = file.name;
-
-        lucide.createIcons();
-    }
-}
-
-/* --------------------------------------------------------------------------
-   SUMMARIZER MODULE
-   -------------------------------------------------------------------------- */
-const summaryTextDatabase = {
-    mitosis: `
-        <h4>Summary: Biology Unit 2 - Mitosis</h4>
-        <blockquote>Mitosis is cell division in which the nucleus divides into nuclei containing the same number of chromosomes. It facilitates growth, healing, and tissue maintenance.</blockquote>
-        
-        <h4>Key Takeaways</h4>
-        <ul>
-            <li><strong>Diploid State:</strong> Creates 2 identical somatic daughter cells, preserving genetic codes.</li>
-            <li><strong>Mitotic Phase:</strong> Divided into 4 distinct phases: Prophase, Metaphase, Anaphase, and Telophase (PMAT).</li>
-            <li><strong>Cytokinesis:</strong> The physical division of cytoplasm that occurs immediately after telophase. Forms a cell plate in plants and cleavage furrow in animal cells.</li>
-            <li><strong>Regulatory Checkpoints:</strong> Controlled by cyclin-dependent kinases (CDKs) to prevent uninhibited cancer division.</li>
-        </ul>
-
-        <h4>Important Vocabulary</h4>
-        <ul>
-            <li><strong>Centromere:</strong> Part of a chromosome that links sister chromatids.</li>
-            <li><strong>Spindle Fibers:</strong> Microtubules that guide sister chromatids to poles.</li>
-            <li><strong>Chromatin:</strong> Uncoiled DNA structures present during Interphase.</li>
-        </ul>
-    `,
-    customText: `
-        <h4>Custom Note Summary</h4>
-        <blockquote>The provided notes describe fundamental conceptual outlines. Here is the structured AI breakdown of your text.</blockquote>
-        
-        <h4>Key Takeaways</h4>
-        <ul>
-            <li><strong>Primary Focus:</strong> Highlights the core theme of your pasted paragraphs.</li>
-            <li><strong>Logical Grouping:</strong> Organizes disparate statements into bulleted takeaways.</li>
-            <li><strong>Retention Optimization:</strong> Condensed by 65% for fast reading and recall.</li>
-        </ul>
-    `
-};
-
-function initSummarizerModule() {
-    const srcTextBtn = document.getElementById('src-text-btn');
-    const srcDocBtn = document.getElementById('src-doc-btn');
-    const textContainer = document.getElementById('summarizer-text-container');
-    const docContainer = document.getElementById('summarizer-doc-container');
-    const generateBtn = document.getElementById('generate-summary-btn');
-    const copyBtn = document.getElementById('copy-summary-btn');
-    const outputArea = document.getElementById('summary-result-container');
-    
-    const emptyState = outputArea.querySelector('.summary-empty-state');
-    const loadingState = document.getElementById('summary-loading');
-    const resultBox = document.getElementById('summary-markdown');
-    const textarea = document.getElementById('summarizer-textarea');
-    const docSelect = document.getElementById('summarizer-doc-select');
-    const sliderLength = document.getElementById('summary-length-slider');
-    const lengthVal = document.getElementById('summary-length-val');
-
-    let currentSource = 'text'; // or 'doc'
-
-    // Source selection toggles
-    srcTextBtn.addEventListener('click', () => {
-        currentSource = 'text';
-        srcTextBtn.classList.add('active');
-        srcDocBtn.classList.remove('active');
-        textContainer.classList.remove('hidden');
-        docContainer.classList.add('hidden');
-    });
-
-    srcDocBtn.addEventListener('click', () => {
-        currentSource = 'doc';
-        srcDocBtn.classList.add('active');
-        srcTextBtn.classList.remove('active');
-        docContainer.classList.remove('hidden');
-        textContainer.classList.add('hidden');
-    });
-
-    // Slider label updates
-    sliderLength.addEventListener('input', (e) => {
-        const val = e.target.value;
-        if (val == 1) lengthVal.textContent = "Short";
-        else if (val == 2) lengthVal.textContent = "Medium";
-        else lengthVal.textContent = "Long / In-depth";
-    });
-
-    // Generate Action
-    generateBtn.addEventListener('click', () => {
-        // Validation
-        if (currentSource === 'text' && textarea.value.trim().length < 20) {
-            alert("Please paste note text containing at least 20 characters first.");
-            return;
-        }
-
-        // Run UI simulation loading
-        emptyState.classList.add('hidden');
-        resultBox.classList.add('hidden');
-        loadingState.classList.remove('hidden');
-
-        setTimeout(() => {
-            loadingState.classList.add('hidden');
-            resultBox.classList.remove('hidden');
-
-            let responseHTML = summaryTextDatabase.mitosis; // Default
-            if (currentSource === 'text') {
-                responseHTML = summaryTextDatabase.customText;
-            } else {
-                const selectedFile = docSelect.value;
-                if (selectedFile !== 'mitosis') {
-                    // Custom file summary placeholder
-                    responseHTML = `
-                        <h4>Summary: ${escapeHTML(selectedFile)}</h4>
-                        <blockquote>AI processed document parameters: parsed file model loaded. Here is the custom text structural overview:</blockquote>
-                        <h4>Core Material Bulletpoints</h4>
-                        <ul>
-                            <li>Analyzed specific conceptual models of ${escapeHTML(selectedFile)}.</li>
-                            <li>Generated study targets for testing.</li>
-                            <li>Suggested flashcard deck creation for review.</li>
-                        </ul>
-                    `;
-                }
-            }
-
-            resultBox.innerHTML = responseHTML;
-            
-            // Increment token usage
-            incrementTokenCredits(250);
-        }, 2000);
-    });
-
-    // Copy to clipboard
-    copyBtn.addEventListener('click', () => {
-        if (resultBox.classList.contains('hidden') || !resultBox.innerText) {
-            alert("No summary generated yet.");
-            return;
-        }
-        navigator.clipboard.writeText(resultBox.innerText).then(() => {
-            const icon = copyBtn.querySelector('i');
-            copyBtn.innerHTML = '<i data-lucide="check" style="color: #10B981;"></i>';
-            lucide.createIcons();
-            
-            setTimeout(() => {
-                copyBtn.innerHTML = '<i data-lucide="copy"></i>';
-                lucide.createIcons();
-            }, 1500);
-        });
-    });
-}
-
-/* --------------------------------------------------------------------------
-   QUIZ GENERATOR MODULE
-   -------------------------------------------------------------------------- */
-const quizQuestionsMitosis = [
-    {
-        q: "During which stage of mitosis do sister chromatids align along the cell's equator?",
-        options: ["Prophase", "Metaphase", "Anaphase", "Telophase"],
-        correctIndex: 1,
-        feedback: "Metaphase is the stage where chromosomes line up at the equator plate under spindle tension."
-    },
-    {
-        q: "What is the primary function of spindle fibers during cell division?",
-        options: ["Synthesize structural proteins", "Replicate chromosomal DNA", "Pull sister chromatids apart", "Build the cell membrane walls"],
-        correctIndex: 2,
-        feedback: "Spindle fibers attach to the centromeres and pull sister chromatids to opposite poles during Anaphase."
-    },
-    {
-        q: "Which of the following is NOT a phase of mitosis?",
-        options: ["Interphase", "Prophase", "Anaphase", "Telophase"],
-        correctIndex: 0,
-        feedback: "Interphase is the resting/preparation stage where cell growth and DNA replication occurs; it is not part of mitosis itself."
-    },
-    {
-        q: "In plant cell division, cytokinesis occurs through the formation of which structure?",
-        options: ["Cleavage furrow", "Cell plate", "Centrosome wall", "Chiasma link"],
-        correctIndex: 1,
-        feedback: "Due to rigid cell walls, plant cells construct a cell plate along the middle to divide."
-    },
-    {
-        q: "What is the correct chronological sequence of mitotic phases?",
-        options: [
-            "Prophase → Anaphase → Metaphase → Telophase",
-            "Metaphase → Prophase → Anaphase → Telophase",
-            "Prophase → Metaphase → Anaphase → Telophase",
-            "Anaphase → Metaphase → Prophase → Telophase"
-        ],
-        correctIndex: 2,
-        feedback: "The stages of mitosis in order are Prophase, Metaphase, Anaphase, and Telophase (commonly abbreviated as PMAT)."
-    }
-];
-
-function initQuizModule() {
-    const generateBtn = document.getElementById('btn-generate-quiz');
-    const emptyState = document.getElementById('quiz-empty-state');
-    const loadingState = document.getElementById('quiz-loading');
-    const activePlay = document.getElementById('quiz-active-play');
-    const resultsState = document.getElementById('quiz-results');
-
-    const progressFill = document.getElementById('quiz-progress-fill');
-    const qCounter = document.getElementById('quiz-q-counter');
-    const qText = document.getElementById('quiz-question-text');
-    const optionsList = document.getElementById('quiz-options-list');
-    const btnNext = document.getElementById('quiz-btn-next');
-    const btnPrev = document.getElementById('quiz-btn-prev');
-    const scoreNum = document.getElementById('results-score');
-    const scoreTotal = document.getElementById('results-total');
-    const scorePercent = document.getElementById('results-percentage');
-    const scoreFeedback = document.getElementById('results-feedback');
-
-    // Control buttons inside score page
-    const btnRetry = document.getElementById('quiz-btn-retry');
-    const btnBackSettings = document.getElementById('quiz-btn-back-settings');
-
-    let currentQuestionIndex = 0;
-    let questions = [];
-    let userAnswers = []; // stores indices of selected answers
-
-    generateBtn.addEventListener('click', () => {
-        // Trigger loading state
-        emptyState.classList.add('hidden');
-        resultsState.classList.add('hidden');
-        activePlay.classList.add('hidden');
-        loadingState.classList.remove('hidden');
-
-        setTimeout(() => {
-            loadingState.classList.add('hidden');
-            activePlay.classList.remove('hidden');
-
-            // Initialize Mitosis quiz questions
-            questions = [...quizQuestionsMitosis];
-            currentQuestionIndex = 0;
-            userAnswers = new Array(questions.length).fill(null);
-
-            loadQuestion(0);
-            
-            // Increment token credits
-            incrementTokenCredits(300);
-        }, 1800);
-    });
-
-    function loadQuestion(index) {
-        currentQuestionIndex = index;
-        const qData = questions[index];
-
-        // Update HUD
-        qCounter.textContent = `Question ${index + 1} of ${questions.length}`;
-        const pct = ((index + 1) / questions.length) * 100;
-        progressFill.style.width = pct + '%';
-
-        // Set Question text
-        qText.textContent = qData.q;
-
-        // Render Options
-        optionsList.innerHTML = '';
-        qData.options.forEach((optText, optIndex) => {
-            const optBtn = document.createElement('button');
-            optBtn.className = 'quiz-option';
-            
-            // Check state (if user already answered)
-            const answeredIndex = userAnswers[index];
-            if (answeredIndex !== null) {
-                if (optIndex === qData.correctIndex) {
-                    optBtn.classList.add('correct');
-                } else if (optIndex === answeredIndex) {
-                    optBtn.classList.add('incorrect');
-                }
-                optBtn.disabled = true;
-            }
-
-            optBtn.innerHTML = `
-                <span>${optText}</span>
-                <span class="quiz-option-status-icon">
-                    <i data-lucide="${optIndex === qData.correctIndex ? 'check' : 'x'}"></i>
-                </span>
-            `;
-            
-            if (answeredIndex === null) {
-                optBtn.addEventListener('click', () => selectOption(optIndex));
-            }
-
-            optionsList.appendChild(optBtn);
-        });
-
-        // Set Nav buttons
-        btnPrev.disabled = index === 0;
-        if (index === questions.length - 1) {
-            btnNext.innerHTML = 'Finish Test <i data-lucide="check"></i>';
-        } else {
-            btnNext.innerHTML = 'Next Question <i data-lucide="chevron-right"></i>';
-        }
-        lucide.createIcons();
-    }
-
-    function selectOption(optionIndex) {
-        const qData = questions[currentQuestionIndex];
-        userAnswers[currentQuestionIndex] = optionIndex;
-
-        // Highlight options right away
-        const optionButtons = optionsList.querySelectorAll('.quiz-option');
-        optionButtons.forEach((btn, idx) => {
-            btn.disabled = true; // Lock in answers
-            if (idx === qData.correctIndex) {
-                btn.classList.add('correct');
-            } else if (idx === optionIndex) {
-                btn.classList.add('incorrect');
-            }
-        });
-        
-        lucide.createIcons();
-    }
-
-    btnNext.addEventListener('click', () => {
-        // Verify answer locked in
-        if (userAnswers[currentQuestionIndex] === null) {
-            alert("Please pick an option to proceed.");
-            return;
-        }
-
-        if (currentQuestionIndex < questions.length - 1) {
-            loadQuestion(currentQuestionIndex + 1);
-        } else {
-            showQuizResults();
-        }
-    });
-
-    btnPrev.addEventListener('click', () => {
-        if (currentQuestionIndex > 0) {
-            loadQuestion(currentQuestionIndex - 1);
-        }
-    });
-
-    function showQuizResults() {
-        activePlay.classList.add('hidden');
-        resultsState.classList.remove('hidden');
-
-        // Calculate score
-        let score = 0;
-        questions.forEach((q, idx) => {
-            if (userAnswers[idx] === q.correctIndex) {
-                score++;
-            }
-        });
-
-        scoreNum.textContent = score;
-        scoreTotal.textContent = questions.length;
-        
-        const pct = Math.round((score / questions.length) * 100);
-        scorePercent.textContent = `${pct}% Mastery`;
-
-        // Customized text feedback
-        if (pct === 100) {
-            scoreFeedback.textContent = "Perfect score! You have completely mastered cell division structures and mitotic cycles.";
-        } else if (pct >= 80) {
-            scoreFeedback.textContent = "Excellent work! You have a solid grasp on Mitotic phases. Review metaphase details to hit 100%.";
-        } else if (pct >= 50) {
-            scoreFeedback.textContent = "Passing score. We suggest reviewing the study flashcards or asking the AI Tutor to clarify chromosome details.";
-        } else {
-            scoreFeedback.textContent = "Needs study. Upload your syllabus notes, generate a summary block, and try the practice test again.";
-        }
-        lucide.createIcons();
-    }
-
-    // Reset button events
-    btnRetry.addEventListener('click', () => {
-        resultsState.classList.add('hidden');
-        activePlay.classList.remove('hidden');
-        currentQuestionIndex = 0;
-        userAnswers = new Array(questions.length).fill(null);
-        loadQuestion(0);
-    });
-
-    btnBackSettings.addEventListener('click', () => {
-        resultsState.classList.add('hidden');
-        emptyState.classList.remove('hidden');
-    });
-}
-
-/* --------------------------------------------------------------------------
-   FLASHCARDS MODULE
-   -------------------------------------------------------------------------- */
-const flashcardDecks = {
-    mitosis: [
-        { term: "Centromere", definition: "The specialized region of DNA where two sister chromatids are linked during cell replication." },
-        { term: "Cytokinesis", definition: "The cellular division of cytoplasm immediately following mitotic chromosome separation." },
-        { term: "Anaphase", definition: "The mitotic phase where centromeres split and sister chromatids separate to polar ends of the spindle." },
-        { term: "Chromatin", definition: "Decondensed, active DNA fibers woven with histone proteins typical during cell interphase." }
-    ],
-    algorithms: [
-        { term: "Bubble Sort", definition: "A basic sorting algorithm that repeatedly steps through a list, compares adjacent items, and swaps if out of order. Time: O(n^2)." },
-        { term: "Merge Sort", definition: "A divide-and-conquer stable sort that splits lists into halves, recursively sorts them, and merges them. Time: O(n log n)." },
-        { term: "Quick Sort", definition: "An efficient partitioning sort that picks a pivot element, divides items, and resolves recursively. Average Time: O(n log n)." }
-    ]
-};
-
-function initFlashcardsModule() {
-    const deckItems = document.querySelectorAll('.deck-item');
-    const playerTitle = document.getElementById('player-deck-title');
-    const progressLabel = document.getElementById('player-progress-label');
-    const cardEl = document.getElementById('flashcard-interactive-el');
-    
-    const cardFrontText = document.getElementById('card-front-text');
-    const cardBackText = document.getElementById('card-back-text');
-    const btnPrev = document.getElementById('card-btn-prev');
-    const btnNext = document.getElementById('card-btn-next');
-    
-    // Stats count elements
-    const easyStat = document.getElementById('fcard-stat-easy');
-    const againStat = document.getElementById('fcard-stat-again');
-    const gradeButtons = document.getElementById('card-grade-buttons').querySelectorAll('.btn-grade');
-
-    let currentDeckKey = 'mitosis';
-    let currentCardIndex = 0;
-    let currentDeckList = [...flashcardDecks.mitosis];
-
-    // Select Deck
-    deckItems.forEach(item => {
-        item.addEventListener('click', () => {
-            deckItems.forEach(i => i.classList.remove('active'));
-            item.classList.add('active');
-
-            const key = item.getAttribute('data-deck-id');
-            currentDeckKey = key;
-            currentDeckList = [...flashcardDecks[key]];
-            currentCardIndex = 0;
-
-            playerTitle.textContent = item.querySelector('.deck-name').textContent;
-            
-            // Force card side back to front before changing text
-            cardEl.classList.remove('flipped');
-            setTimeout(() => {
-                loadCard(0);
-            }, 200);
-        });
-    });
-
-    // Flip Card Action
-    cardEl.addEventListener('click', () => {
-        cardEl.classList.toggle('flipped');
-    });
-
-    // Nav control handlers
-    btnNext.addEventListener('click', (e) => {
-        e.stopPropagation(); // prevent flipping card when clicking nav buttons
-        if (currentCardIndex < currentDeckList.length - 1) {
-            changeCardIndex(currentCardIndex + 1);
-        } else {
-            // Loop back to start
-            changeCardIndex(0);
-        }
-    });
-
-    btnPrev.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (currentCardIndex > 0) {
-            changeCardIndex(currentCardIndex - 1);
-        } else {
-            // Loop to end
-            changeCardIndex(currentDeckList.length - 1);
-        }
-    });
-
-    function changeCardIndex(index) {
-        cardEl.classList.remove('flipped');
-        // Let flip transition finish before changing texts
-        setTimeout(() => {
-            loadCard(index);
-        }, 200);
-    }
-
-    function loadCard(index) {
-        currentCardIndex = index;
-        const cardData = currentDeckList[index];
-
-        cardFrontText.textContent = cardData.term;
-        cardBackText.textContent = cardData.definition;
-        progressLabel.textContent = `Card ${index + 1} of ${currentDeckList.length}`;
-    }
-
-    // Grade Score click simulator
-    gradeButtons.forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const grade = btn.getAttribute('data-grade');
-            
-            if (grade === 'easy') {
-                easyStat.textContent = parseInt(easyStat.textContent) + 1;
-                // Auto progress on success after delay
-                setTimeout(() => {
-                    btnNext.click();
-                }, 400);
-            } else {
-                againStat.textContent = parseInt(againStat.textContent) + 1;
-            }
-            
-            // Animate button click micro-feedback
-            btn.style.transform = 'scale(0.95)';
-            setTimeout(() => btn.style.transform = 'none', 150);
-
-            // Credits increments
-            incrementTokenCredits(20);
-        });
-    });
-}
+});
