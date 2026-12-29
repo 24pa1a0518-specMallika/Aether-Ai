@@ -1,6 +1,6 @@
 const STORAGE_KEY = 'aether-study-state-v1';
 const API_KEY_STORAGE = 'aether-gemini-api-key';
-const GEMINI_MODEL = 'gemini-helium';
+const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
 const CREDIT_LIMIT = 10000;
 const MAX_FILE_SIZE = 25 * 1024 * 1024;
 const MAX_DOCUMENT_TEXT = 100000;
@@ -207,6 +207,31 @@ function localStudyResponse(messages) {
     return localTutorReply(messages, source);
 }
 
+async function requestGemini(prompt, key) {
+    let lastRetryError;
+    for (const model of GEMINI_MODELS) {
+        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                contents: [{ parts: [{ text: prompt }] }]
+            })
+        });
+        const data = await response.json().catch(() => ({}));
+        if (response.status === 429 || response.status === 503) {
+            lastRetryError = data.error?.message || `Gemini ${model} is busy (${response.status}).`;
+            continue;
+        }
+        if (!response.ok) {
+            throw new Error(data.error?.message || `Gemini request failed (${response.status}). Check your key and API access.`);
+        }
+        const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+        if (!text) throw new Error(`Gemini ${model} returned an empty response.`);
+        return text;
+    }
+    throw new Error(lastRetryError || 'All configured Gemini models are unavailable. Try again later.');
+}
+
 async function requestAI(messages, cost) {
     const activeSubject = subject();
     const key = localStorage.getItem(API_KEY_STORAGE);
@@ -218,19 +243,7 @@ async function requestAI(messages, cost) {
             const speaker = message.role === 'system' ? 'Instructions' : message.role === 'assistant' ? 'Tutor' : 'Learner';
             return `${speaker}:\n${message.content}`;
         }).join('\n\n');
-        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(key)}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                contents: [{ parts: [{ text: prompt }] }]
-            })
-        });
-        if (!response.ok) {
-            const body = await response.json().catch(() => ({}));
-            throw new Error(body.error?.message || `Gemini request failed (${response.status}). Check your key and API access.`);
-        }
-        const data = await response.json();
-        answer = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+        answer = await requestGemini(prompt, key);
     } else {
         answer = localStudyResponse(messages);
     }
@@ -869,15 +882,25 @@ function initAccount() {
         button.disabled = true;
         button.textContent = 'Checking key…';
         try {
-            const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}?key=${encodeURIComponent(key)}`);
-            if (!response.ok) {
-                const body = await response.json().catch(() => ({}));
-                throw new Error(body.error?.message || `Gemini key check failed (${response.status}). Verify the key and API access.`);
+            let availableModel = false;
+            let lastModelError = '';
+            for (const model of GEMINI_MODELS) {
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}?key=${encodeURIComponent(key)}`);
+                const models = await response.json().catch(() => ({}));
+                if (response.status === 429 || response.status === 503 || response.status === 404) {
+                    lastModelError = models.error?.message || `${model} is unavailable (${response.status}).`;
+                    continue;
+                }
+                if (!response.ok) {
+                    throw new Error(models.error?.message || `Gemini key check failed (${response.status}). Verify the key and API access.`);
+                }
+                if (models.supportedGenerationMethods?.includes('generateContent')) {
+                    availableModel = true;
+                    break;
+                }
+                lastModelError = `This key cannot use ${model} generateContent.`;
             }
-            const models = await response.json();
-            if (!models.supportedGenerationMethods?.includes('generateContent')) {
-                throw new Error(`This key cannot use ${GEMINI_MODEL} generateContent. Check its model access.`);
-            }
+            if (!availableModel) throw new Error(lastModelError || 'This key cannot access any configured Gemini model.');
             localStorage.setItem(API_KEY_STORAGE, key);
             apiModal.close();
             showToast('Gemini API key verified and saved in this browser.');
