@@ -1,5 +1,6 @@
 const STORAGE_KEY = 'aether-study-state-v1';
-const API_KEY_STORAGE = 'aether-openai-api-key';
+const API_KEY_STORAGE = 'aether-gemini-api-key';
+const GEMINI_MODEL = 'gemini-helium';
 const CREDIT_LIMIT = 10000;
 const MAX_FILE_SIZE = 25 * 1024 * 1024;
 const MAX_DOCUMENT_TEXT = 100000;
@@ -98,33 +99,141 @@ function markStudyActivity(targetSubject = subject()) {
     saveState();
 }
 
+function getStudySource(messages) {
+    const userMessage = [...messages].reverse().find(message => message.role === 'user')?.content || '';
+    const documentMessage = messages.find(message => message.content.includes('Document:'));
+    const documentMatch = documentMessage?.content.match(/Document:\s*([^\n]+)\n\n([\s\S]*)/);
+    const rawMatch = userMessage.match(/from this material:\n\n([\s\S]*)$/i);
+    const text = (documentMatch?.[2] || rawMatch?.[1] || '').trim();
+    return {
+        name: documentMatch?.[1] || 'your notes',
+        text,
+        sentences: text.split(/(?<=[.!?])\s+/).map(sentence => sentence.trim()).filter(sentence => sentence.length > 35)
+    };
+}
+
+function getKeyTerms(text) {
+    const words = text.toLowerCase().match(/[a-z][a-z-]{4,}/g) || [];
+    const ignored = new Set(['about', 'after', 'again', 'being', 'between', 'could', 'first', 'from', 'have', 'their', 'there', 'these', 'those', 'through', 'using', 'which', 'where', 'while', 'would']);
+    const counts = new Map();
+    words.forEach(word => {
+        if (!ignored.has(word)) counts.set(word, (counts.get(word) || 0) + 1);
+    });
+    return [...counts.keys()].sort((a, b) => counts.get(a) - counts.get(b) || b.length - a.length);
+}
+
+function localSummary(source, length) {
+    const sentences = source.sentences;
+    if (!sentences.length) throw new Error('Add more source text so the local study helper can summarize it.');
+    const frequencies = new Map();
+    sentences.join(' ').toLowerCase().match(/[a-z][a-z-]{3,}/g)?.forEach(word => frequencies.set(word, (frequencies.get(word) || 0) + 1));
+    const limit = /short/i.test(length) ? 3 : /long/i.test(length) ? 8 : 5;
+    const chosen = sentences.map((text, index) => ({
+        text,
+        index,
+        score: (text.toLowerCase().match(/[a-z][a-z-]{3,}/g) || []).reduce((total, word) => total + 1 / (frequencies.get(word) || 1), 0)
+    })).sort((a, b) => b.score - a.score).slice(0, limit).sort((a, b) => a.index - b.index);
+    return `## Local summary of ${source.name}\n\n### Key points\n${chosen.map(item => `- ${item.text}`).join('\n')}`;
+}
+
+function localQuiz(messages, source) {
+    if (!source.sentences.length) throw new Error('Upload a document with readable text before generating a local quiz.');
+    const lastPrompt = [...messages].reverse().find(message => message.role === 'user')?.content || '';
+    const requestedCount = Number(lastPrompt.match(/\bWrite\s+(\d+)/i)?.[1]) || 5;
+    const trueFalse = /true\/false/i.test(lastPrompt);
+    const terms = getKeyTerms(source.text);
+    const candidates = source.sentences.map(sentence => ({
+        sentence,
+        term: terms.find(term => sentence.toLowerCase().includes(term))
+    })).filter(item => item.term);
+    const items = (candidates.length ? candidates : source.sentences.map(sentence => ({ sentence, term: sentence.split(/\s+/)[0] }))).slice(0, requestedCount);
+    return JSON.stringify({
+        questions: items.map((item, index) => {
+            if (trueFalse) {
+                return {
+                    q: `True or false: ${item.sentence}`,
+                    options: ['True', 'False'],
+                    correctIndex: 0,
+                    feedback: 'This statement is taken directly from your uploaded notes.'
+                };
+            }
+            const distractors = source.sentences.filter(sentence => sentence !== item.sentence && !sentence.toLowerCase().includes(item.term)).slice(0, 3);
+            const options = [item.sentence, `The source does not mention ${item.term}.`, ...distractors].slice(0, 4);
+            return {
+                q: `Which statement from your notes mentions “${item.term}”?`,
+                options,
+                correctIndex: 0,
+                feedback: 'The correct choice is quoted from your uploaded notes.'
+            };
+        })
+    });
+}
+
+function localFlashcards(source) {
+    if (!source.sentences.length) throw new Error('Upload a document with readable text before creating flashcards.');
+    const terms = getKeyTerms(source.text);
+    const cards = [];
+    for (const term of terms) {
+        const definition = source.sentences.find(sentence => sentence.toLowerCase().includes(term));
+        if (definition) cards.push({ term: term.charAt(0).toUpperCase() + term.slice(1), definition });
+        if (cards.length === 12) break;
+    }
+    if (!cards.length) cards.push({ term: 'Main idea', definition: source.sentences[0] });
+    return JSON.stringify({ cards });
+}
+
+function localTutorReply(messages, source) {
+    if (!source.sentences.length) return 'Local study mode is ready. Upload a PDF, DOCX, or TXT document with readable text and I can answer from its contents.';
+    const query = [...messages].reverse().find(message => message.role === 'user')?.content || '';
+    if (/summar|key concepts|overview/i.test(query)) return localSummary(source, 'Medium');
+    const terms = getKeyTerms(query);
+    const ranked = source.sentences.map(sentence => ({
+        sentence,
+        score: terms.reduce((score, term) => score + (sentence.toLowerCase().includes(term) ? 1 : 0), 0)
+    })).filter(item => item.score > 0).sort((a, b) => b.score - a.score).slice(0, 3);
+    if (!ranked.length) return `I couldn’t find “${query}” in ${source.name}. Try asking about a term from the document or use the summary and quiz tools.`;
+    return `Local study mode — relevant passages from ${source.name}:\n\n${ranked.map(item => `- ${item.sentence}`).join('\n')}\n\nThese are extracted from your notes, not a Gemini-generated explanation.`;
+}
+
+function localStudyResponse(messages) {
+    const system = messages.find(message => message.role === 'system')?.content || '';
+    const source = getStudySource(messages);
+    if (system.includes('Create a fair quiz')) return localQuiz(messages, source);
+    if (system.includes('Make concise active-recall')) return localFlashcards(source);
+    if (system.includes('Summarize the supplied study material')) {
+        const length = messages.find(message => message.role === 'user')?.content.match(/Create a (.+?) study summary/i)?.[1] || 'Medium';
+        return localSummary(source, length);
+    }
+    return localTutorReply(messages, source);
+}
+
 async function requestAI(messages, cost) {
     const activeSubject = subject();
     const key = localStorage.getItem(API_KEY_STORAGE);
-    if (!key) {
-        openDialog('api-key-modal');
-        throw new Error('Add your OpenAI API key to use AI features.');
-    }
     if (activeSubject.credits < cost) throw new Error('You are out of local AI credits. Upgrade your provider plan to continue.');
 
-    const response = await fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${key}`
-        },
-        body: JSON.stringify({
-            model: 'gpt-4o-mini',
-            temperature: 0.4,
-            messages
-        })
-    });
-    if (!response.ok) {
-        const body = await response.json().catch(() => ({}));
-        throw new Error(body.error?.message || `AI request failed (${response.status}). Check your key and provider access.`);
+    let answer;
+    if (key) {
+        const prompt = messages.map(message => {
+            const speaker = message.role === 'system' ? 'Instructions' : message.role === 'assistant' ? 'Tutor' : 'Learner';
+            return `${speaker}:\n${message.content}`;
+        }).join('\n\n');
+        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(key)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                contents: [{ parts: [{ text: prompt }] }]
+            })
+        });
+        if (!response.ok) {
+            const body = await response.json().catch(() => ({}));
+            throw new Error(body.error?.message || `Gemini request failed (${response.status}). Check your key and API access.`);
+        }
+        const data = await response.json();
+        answer = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+    } else {
+        answer = localStudyResponse(messages);
     }
-    const data = await response.json();
-    const answer = data.choices?.[0]?.message?.content?.trim();
     if (!answer) throw new Error('The AI provider returned an empty response.');
     activeSubject.credits = Math.max(0, activeSubject.credits - cost);
     const today = new Date().toISOString().slice(0, 10);
@@ -146,7 +255,7 @@ function renderChat() {
     if (!messages.length) {
         const welcome = document.createElement('div');
         welcome.className = 'message system-msg';
-        welcome.innerHTML = `<div class="msg-avatar"><i data-lucide="sparkles"></i></div><div class="msg-content"><p><strong>Welcome to your Aether AI workspace!</strong> Upload a study document, add an API key, then ask questions grounded in your notes.</p><div class="quick-prompts"><button class="q-prompt-btn">Summarize my active document</button><button class="q-prompt-btn">What are the key concepts?</button><button class="q-prompt-btn">Quiz me on this material</button></div></div>`;
+        welcome.innerHTML = `<div class="msg-avatar"><i data-lucide="sparkles"></i></div><div class="msg-content"><p><strong>Welcome to your Aether AI workspace!</strong> Upload a study document to use the local study tools right away. Add an optional Gemini API key for model-generated answers.</p><div class="quick-prompts"><button class="q-prompt-btn">Summarize my active document</button><button class="q-prompt-btn">What are the key concepts?</button><button class="q-prompt-btn">Quiz me on this material</button></div></div>`;
         stream.appendChild(welcome);
     } else {
         messages.forEach(message => {
@@ -753,18 +862,37 @@ function initAccount() {
         document.getElementById('api-key-input').value = localStorage.getItem(API_KEY_STORAGE) || '';
         openDialog('api-key-modal');
     });
-    document.getElementById('save-api-key-btn').addEventListener('click', () => {
+    document.getElementById('save-api-key-btn').addEventListener('click', async event => {
         const key = document.getElementById('api-key-input').value.trim();
-        if (!key) return showToast('Enter an API key, or use “Remove key” to clear it.');
-        localStorage.setItem(API_KEY_STORAGE, key);
-        apiModal.close();
-        showToast('API key saved in this browser.');
+        if (!key) return showToast('Enter a Gemini API key, or use “Remove key” to clear it.');
+        const button = event.currentTarget;
+        button.disabled = true;
+        button.textContent = 'Checking key…';
+        try {
+            const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}?key=${encodeURIComponent(key)}`);
+            if (!response.ok) {
+                const body = await response.json().catch(() => ({}));
+                throw new Error(body.error?.message || `Gemini key check failed (${response.status}). Verify the key and API access.`);
+            }
+            const models = await response.json();
+            if (!models.supportedGenerationMethods?.includes('generateContent')) {
+                throw new Error(`This key cannot use ${GEMINI_MODEL} generateContent. Check its model access.`);
+            }
+            localStorage.setItem(API_KEY_STORAGE, key);
+            apiModal.close();
+            showToast('Gemini API key verified and saved in this browser.');
+        } catch (error) {
+            showToast(error.message || 'Could not verify the key. Check your internet connection.');
+        } finally {
+            button.disabled = false;
+            button.textContent = 'Test key & Save';
+        }
     });
     document.getElementById('remove-api-key-btn').addEventListener('click', () => {
         localStorage.removeItem(API_KEY_STORAGE);
         document.getElementById('api-key-input').value = '';
         apiModal.close();
-        showToast('API key removed.');
+        showToast('Gemini API key removed. Local study mode is ready to use.');
     });
     document.querySelector('.topbar-icon-btn[aria-label="Notifications"]').addEventListener('click', () => {
         const count = subject().documents.length;

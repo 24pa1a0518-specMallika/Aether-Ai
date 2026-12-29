@@ -277,7 +277,7 @@
                             <ul class="pricing-features">
                                 <li><i data-lucide="check" class="feat-check"></i> Unlimited PDF uploads</li>
                                 <li><i data-lucide="check" class="feat-check"></i> 500,000 AI tokens / month</li>
-                                <li><i data-lucide="check" class="feat-check"></i> Advanced tutor modes (GPT-4o/Claude)</li>
+                                <li><i data-lucide="check" class="feat-check"></i> Gemini-powered tutor mode</li>
                                 <li><i data-lucide="check" class="feat-check"></i> Unlimited Flashcard Decks</li>
                                 <li><i data-lucide="check" class="feat-check"></i> Advanced Study Analytics</li>
                                 <li><i data-lucide="check" class="feat-check"></i> Priority Server & OCR access</li>
@@ -560,7 +560,7 @@
                             <i data-lucide="bell"></i>
                             <span class="notification-dot"></span>
                         </button>
-                        <button class="btn btn-outline btn-sm" id="api-key-btn" type="button">API Key</button>
+                        <button class="btn btn-outline btn-sm" id="api-key-btn" type="button">Gemini Setup</button>
                         <!-- Upgrade CTA -->
                         <button class="btn btn-primary btn-sm" id="dashboard-upgrade-btn">
                             <i data-lucide="crown"></i> Upgrade
@@ -577,7 +577,7 @@
                             <div class="chat-header">
                                 <div class="tutor-info">
                                     <h2 class="tutor-title">AI Study Tutor</h2>
-                                    <p class="tutor-status">Online • Ready to analyze your studies</p>
+                                    <p class="tutor-status">Local study tools ready • Gemini key optional</p>
                                 </div>
                                 <div class="chat-controls">
                                     <button class="chat-control-btn" id="clear-chat-btn" title="Clear Conversation">
@@ -1104,13 +1104,13 @@
 
     <dialog class="app-modal" id="api-key-modal">
         <form method="dialog" class="modal-close-form"><button class="modal-close" aria-label="Close">×</button></form>
-        <h2>Connect your AI provider</h2>
-        <p>Your key is stored only in this browser and sent directly to the OpenAI API from this page.</p>
-        <label for="api-key-input">OpenAI API key</label>
-        <input id="api-key-input" class="theme-input" type="password" autocomplete="off" placeholder="sk-…" />
+        <h2>Optional: Connect Gemini</h2>
+        <p>No key is needed for local document-based study tools. For Gemini-generated answers, create a key in <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a>, then paste it here. API usage is managed by Google. Your key stays in this browser and is sent directly to Google.</p>
+        <label for="api-key-input">Google Gemini API key</label>
+        <input id="api-key-input" class="theme-input" type="password" autocomplete="off" placeholder="Paste your Gemini API key" />
         <div class="modal-actions">
             <button class="btn btn-outline" id="remove-api-key-btn" type="button">Remove key</button>
-            <button class="btn btn-primary" id="save-api-key-btn" type="button">Save key</button>
+            <button class="btn btn-primary" id="save-api-key-btn" type="button">Test key &amp; Save</button>
         </div>
     </dialog>
     <dialog class="app-modal" id="notifications-modal">
@@ -1122,8 +1122,8 @@
     <dialog class="app-modal" id="upgrade-modal">
         <form method="dialog" class="modal-close-form"><button class="modal-close" aria-label="Close">×</button></form>
         <h2>Upgrade Aether AI</h2>
-        <p>Billing is not connected in this browser-only demo. Add your own API key to use AI features, and manage provider usage directly with your provider.</p>
-        <button class="btn btn-primary" id="upgrade-add-key-btn" type="button">Add API key</button>
+        <p>Local document tools are available without a subscription. To use Gemini-generated answers, connect a Google Gemini API key and manage any API usage with Google. This app does not process payments.</p>
+        <button class="btn btn-primary" id="upgrade-add-key-btn" type="button">Gemini setup</button>
     </dialog>
     <dialog class="app-modal" id="signout-modal">
         <form method="dialog" class="modal-close-form"><button class="modal-close" aria-label="Close">×</button></form>
