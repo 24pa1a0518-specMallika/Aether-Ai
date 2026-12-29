@@ -911,6 +911,14 @@
                                 <button class="btn btn-outline btn-full-width" id="create-deck-btn">
                                     <i data-lucide="plus"></i> Add Custom Card
                                 </button>
+                                <button class="btn btn-outline btn-full-width" id="flashcard-upload-btn" type="button">
+                                    <i data-lucide="upload"></i> Upload Document
+                                </button>
+                                <input id="flashcard-upload-input" type="file" accept=".pdf,.txt,.md,.docx" hidden>
+                                <div id="flashcard-upload-status" class="flashcard-upload-status hidden" role="status" aria-live="polite">
+                                    <span class="spinner" aria-hidden="true"></span>
+                                    <span>Generating flashcards...</span>
+                                </div>
                             </div>
                         </div>
 

@@ -29,6 +29,8 @@ const createSubject = name => ({
     studySeconds: 0,
     credits: CREDIT_LIMIT,
     flashcards: [],
+    flashcardDecks: [],
+    activeFlashcardDeckId: null,
     summary: '',
     summaryInput: ''
 });
@@ -54,11 +56,43 @@ function userStorageKey(baseKey, uid = firebaseUser?.uid) {
     return uid ? `_${uid}_${baseKey}` : null;
 }
 
+function ensureFlashcardDecks(targetSubject) {
+    targetSubject.flashcards = Array.isArray(targetSubject.flashcards) ? targetSubject.flashcards : [];
+    targetSubject.flashcardDecks = Array.isArray(targetSubject.flashcardDecks) ? targetSubject.flashcardDecks : [];
+    const knownDeckIds = new Set(targetSubject.flashcardDecks.map(deck => deck.id));
+    const unassignedCards = targetSubject.flashcards.filter(card => !card.deckId);
+    if (unassignedCards.length) {
+        const deckId = `legacy-${targetSubject.id}`;
+        let legacyDeck = targetSubject.flashcardDecks.find(deck => deck.id === deckId);
+        if (!legacyDeck) {
+            legacyDeck = {
+                id: deckId,
+                name: `${targetSubject.name}: Review`,
+                sourceFileName: '',
+                cardCount: 0,
+                createdAt: new Date().toISOString()
+            };
+            targetSubject.flashcardDecks.unshift(legacyDeck);
+        }
+        unassignedCards.forEach(card => { card.deckId = deckId; });
+        knownDeckIds.add(deckId);
+    }
+    targetSubject.flashcardDecks.forEach(deck => {
+        deck.cardCount = targetSubject.flashcards.filter(card => card.deckId === deck.id).length;
+    });
+    if (!knownDeckIds.has(targetSubject.activeFlashcardDeckId)) {
+        targetSubject.activeFlashcardDeckId = targetSubject.flashcardDecks[0]?.id || null;
+    }
+}
+
 function loadCachedState(uid) {
     try {
         const key = userStorageKey(STORAGE_KEY, uid);
         const saved = JSON.parse(localStorage.getItem(key) || 'null');
-        if (saved && Array.isArray(saved.subjects) && saved.subjects.length) return saved;
+        if (saved && Array.isArray(saved.subjects) && saved.subjects.length) {
+            saved.subjects.forEach(ensureFlashcardDecks);
+            return saved;
+        }
     } catch (error) {
         console.error('Could not load this user’s local cache:', error);
     }
@@ -184,6 +218,7 @@ async function loadUserState(user) {
             summaryInput: metadata.summaryInput || ''
         };
     }));
+    subjects.forEach(ensureFlashcardDecks);
     const root = rootSnapshot.exists ? rootSnapshot.data() : {};
     const activeSubjectId = subjects.some(item => item.id === root.activeSubjectId)
         ? root.activeSubjectId
@@ -196,6 +231,7 @@ function saveState() {
     const uid = firebaseUser.uid;
     const key = userStorageKey(STORAGE_KEY, uid);
     for (const item of appState.subjects) {
+        ensureFlashcardDecks(item);
         normalizeItems(item.documents || []);
         normalizeItems(item.messages || []);
         normalizeItems(item.flashcards || []);
@@ -302,8 +338,8 @@ function openDialog(id) {
     if (dialog && !dialog.open) dialog.showModal();
 }
 
-function refreshCredits() {
-    const remaining = subject().credits;
+function refreshCredits(targetSubject = subject()) {
+    const remaining = targetSubject.credits;
     const usedPercent = Math.round(((CREDIT_LIMIT - remaining) / CREDIT_LIMIT) * 100);
     document.getElementById('token-count').textContent = remaining.toLocaleString();
     document.querySelector('.token-limit-widget .percent').textContent = `${usedPercent}% used`;
@@ -417,7 +453,7 @@ function localStudyResponse(messages) {
     const system = messages.find(message => message.role === 'system')?.content || '';
     const source = getStudySource(messages);
     if (system.includes('Create a fair quiz')) return localQuiz(messages, source);
-    if (system.includes('Make concise active-recall')) return localFlashcards(source);
+    if (system.includes('active-recall flashcards')) return localFlashcards(source);
     if (system.includes('Summarize the supplied study material')) {
         const length = messages.find(message => message.role === 'user')?.content.match(/Create a (.+?) study summary/i)?.[1] || 'Medium';
         return localSummary(source, length);
@@ -533,7 +569,7 @@ async function requestGemini(prompt, key, expectJson = false) {
 }
 
 async function requestAI(messages, cost, options = {}) {
-    const activeSubject = subject();
+    const activeSubject = options.targetSubject || subject();
     const apiKeyStorageKey = userStorageKey(API_KEY_STORAGE);
     const key = apiKeyStorageKey ? localStorage.getItem(apiKeyStorageKey) : null;
     if (activeSubject.credits < cost) throw new Error('You are out of local AI credits. Upgrade your provider plan to continue.');
@@ -552,7 +588,7 @@ async function requestAI(messages, cost, options = {}) {
     activeSubject.credits = Math.max(0, activeSubject.credits - cost);
     const today = new Date().toISOString().slice(0, 10);
     if (!activeSubject.studyDates.includes(today)) activeSubject.studyDates.push(today);
-    refreshCredits();
+    refreshCredits(activeSubject);
     saveState();
     return answer;
 }
@@ -616,7 +652,7 @@ async function sendChatMessage(text) {
 
 async function extractDocumentText(file) {
     const ext = file.name.split('.').pop().toLowerCase();
-    if (ext === 'txt') return file.text();
+    if (ext === 'txt' || ext === 'md') return file.text();
     if (ext === 'docx') {
         if (!window.mammoth) throw new Error('DOCX parser did not load. Check your internet connection and reload.');
         return (await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() })).value;
@@ -637,7 +673,7 @@ async function extractDocumentText(file) {
         }
         return pages.join('\n\n');
     }
-    throw new Error('Please choose a PDF, DOCX, or TXT file.');
+    throw new Error('Please choose a PDF, DOCX, TXT, or Markdown file.');
 }
 
 function updateDocumentSelects() {
@@ -996,44 +1032,216 @@ function initQuiz() {
     });
 }
 
-function renderFlashcards() {
-    const cards = subject().flashcards;
-    const list = document.getElementById('deck-items-list');
-    list.replaceChildren();
-    if (!cards.length) {
-        list.innerHTML = '<p class="flashcards-empty">Generate cards from an uploaded document to start studying.</p>';
-        document.getElementById('player-deck-title').textContent = 'No deck yet';
-        document.getElementById('player-progress-label').textContent = '0 cards';
-        document.getElementById('card-front-text').textContent = 'Generate flashcards';
-        document.getElementById('card-back-text').textContent = 'Upload a document and use the button to create your first deck.';
-        document.getElementById('flashcard-interactive-el').classList.remove('flipped');
-        return;
+function activeFlashcardDeck(targetSubject = subject()) {
+    ensureFlashcardDecks(targetSubject);
+    return targetSubject.flashcardDecks.find(deck => deck.id === targetSubject.activeFlashcardDeckId) || null;
+}
+
+function activeFlashcardCards(targetSubject = subject()) {
+    const deck = activeFlashcardDeck(targetSubject);
+    return deck ? targetSubject.flashcards.filter(card => card.deckId === deck.id) : [];
+}
+
+function addFlashcardDeck(targetSubject, sourceDocument, cards) {
+    ensureFlashcardDecks(targetSubject);
+    const deckId = `deck-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const fileLabel = sourceDocument.name.replace(/\.[^.]+$/, '');
+    const baseName = `${targetSubject.name}: ${fileLabel || 'Study notes'}`;
+    let deckName = baseName;
+    let duplicateNumber = 2;
+    while (targetSubject.flashcardDecks.some(deck => deck.name === deckName)) {
+        deckName = `${baseName} (${duplicateNumber})`;
+        duplicateNumber += 1;
     }
-    const deck = document.createElement('div');
-    deck.className = 'deck-item active';
-    deck.innerHTML = `<div class="deck-icon"><i data-lucide="layers"></i></div><div class="deck-info"><h4 class="deck-name">${escapeHTML(subject().name)} review</h4><span class="deck-count-lbl">${cards.length} cards • Active Recall</span></div>`;
-    list.appendChild(deck);
-    renderCardAt(window.aetherCardIndex || 0);
+    const deck = {
+        id: deckId,
+        name: deckName,
+        sourceDocumentId: sourceDocument.id,
+        sourceFileName: sourceDocument.name,
+        cardCount: cards.length,
+        createdAt: new Date().toISOString()
+    };
+    targetSubject.flashcardDecks.unshift(deck);
+    targetSubject.flashcards.push(...cards.map((item, index) => ({
+        id: `${deckId}-${index + 1}`,
+        deckId,
+        term: String(item.term).trim(),
+        definition: String(item.definition).trim()
+    })));
+    targetSubject.activeFlashcardDeckId = deckId;
+    window.aetherCardIndex = 0;
+    saveState();
+    markStudyActivity(targetSubject);
+    if (subject() === targetSubject) renderFlashcards();
+    return deck;
+}
+
+function renderFlashcards() {
+    const current = subject();
+    ensureFlashcardDecks(current);
+    const list = document.getElementById('deck-items-list');
+    const flashcard = document.getElementById('flashcard-interactive-el');
+    const deck = activeFlashcardDeck(current);
+    const cards = activeFlashcardCards(current);
+    list.replaceChildren();
+
+    if (!current.flashcardDecks.length) {
+        const empty = document.createElement('p');
+        empty.className = 'flashcards-empty';
+        empty.textContent = 'Upload a document to create your first deck.';
+        list.appendChild(empty);
+    } else {
+        current.flashcardDecks.forEach(item => {
+            const deckItem = document.createElement('div');
+            deckItem.className = `deck-item${item.id === current.activeFlashcardDeckId ? ' active' : ''}`;
+            deckItem.setAttribute('role', 'button');
+            deckItem.tabIndex = 0;
+            deckItem.innerHTML = `<div class="deck-icon"><i data-lucide="layers"></i></div><div class="deck-info"><h4 class="deck-name">${escapeHTML(item.name)}</h4><span class="deck-count-lbl">${item.cardCount} card${item.cardCount === 1 ? '' : 's'} • Active Recall</span></div><div class="deck-arrow"><i data-lucide="chevron-right"></i></div>`;
+            const selectDeck = () => {
+                current.activeFlashcardDeckId = item.id;
+                window.aetherCardIndex = 0;
+                saveState();
+                renderFlashcards();
+            };
+            deckItem.addEventListener('click', selectDeck);
+            deckItem.addEventListener('keydown', event => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    selectDeck();
+                }
+            });
+            list.appendChild(deckItem);
+        });
+    }
+
+    const isUploadPlaceholder = cards.length === 0;
+    flashcard.classList.toggle('upload-placeholder', isUploadPlaceholder);
+    if (isUploadPlaceholder) {
+        flashcard.setAttribute('role', 'button');
+        flashcard.tabIndex = 0;
+        flashcard.setAttribute('aria-label', 'Upload a document to generate flashcards');
+        document.querySelector('.card-side.front .card-side-tag').textContent = 'CREATE A DECK';
+        document.querySelector('.card-side.front .card-main-text').textContent = 'Upload to generate flashcards';
+        document.querySelector('.card-side.front .card-action-hint').innerHTML = '<i data-lucide="upload"></i> Click to choose a document';
+        document.querySelector('.card-side.back .card-side-tag').textContent = 'SUPPORTED FILES';
+        document.querySelector('.card-side.back .card-main-text').textContent = 'Choose a PDF, TXT, Markdown, or DOCX file for this subject.';
+        document.querySelector('.card-side.back .card-action-hint').innerHTML = '<i data-lucide="upload"></i> Click to choose a document';
+        document.getElementById('player-deck-title').textContent = deck?.name || 'No deck yet';
+        document.getElementById('player-progress-label').textContent = '0 cards';
+        document.getElementById('flashcard-interactive-el').classList.remove('flipped');
+        document.getElementById('fcard-stat-easy').textContent = current.cardGrades.easy;
+        document.getElementById('fcard-stat-again').textContent = current.cardGrades.hard;
+    } else {
+        flashcard.removeAttribute('role');
+        flashcard.removeAttribute('tabindex');
+        flashcard.removeAttribute('aria-label');
+        document.querySelector('.card-side.front .card-side-tag').textContent = 'QUESTION / TERM';
+        document.querySelector('.card-side.front .card-action-hint').innerHTML = '<i data-lucide="refresh-cw"></i> Click to reveal definition';
+        document.querySelector('.card-side.back .card-side-tag').textContent = 'ANSWER / EXPLANATION';
+        document.querySelector('.card-side.back .card-action-hint').innerHTML = '<i data-lucide="refresh-cw"></i> Click to view term';
+        renderCardAt(window.aetherCardIndex || 0);
+    }
     renderIcons();
 }
 
 function renderCardAt(index) {
-    const cards = subject().flashcards;
+    const current = subject();
+    const cards = activeFlashcardCards(current);
     if (!cards.length) return;
     window.aetherCardIndex = (index + cards.length) % cards.length;
     const card = cards[window.aetherCardIndex];
-    document.getElementById('player-deck-title').textContent = `${subject().name} review`;
+    document.getElementById('player-deck-title').textContent = activeFlashcardDeck(current)?.name || 'Flashcards';
     document.getElementById('player-progress-label').textContent = `Card ${window.aetherCardIndex + 1} of ${cards.length}`;
     document.getElementById('card-front-text').textContent = card.term;
     document.getElementById('card-back-text').textContent = card.definition;
     document.getElementById('flashcard-interactive-el').classList.remove('flipped');
-    document.getElementById('fcard-stat-easy').textContent = subject().cardGrades.easy;
-    document.getElementById('fcard-stat-again').textContent = subject().cardGrades.hard;
+    document.getElementById('fcard-stat-easy').textContent = current.cardGrades.easy;
+    document.getElementById('fcard-stat-again').textContent = current.cardGrades.hard;
+}
+
+async function handleFlashcardUpload(file, setBusy) {
+    if (!file) return;
+    const extension = file.name.split('.').pop().toLowerCase();
+    if (!['pdf', 'txt', 'md', 'docx'].includes(extension)) {
+        showToast('Choose a PDF, TXT, Markdown, or DOCX file.');
+        return;
+    }
+    if (file.size > MAX_FILE_SIZE) {
+        showToast('Files must be 25 MB or smaller.');
+        return;
+    }
+
+    const targetSubject = subject();
+    setBusy(true, 'Reading document…');
+    try {
+        const extracted = (await extractDocumentText(file)).trim();
+        if (!extracted) throw new Error('No selectable text was found. Scanned PDFs need OCR before they can be used.');
+        const sourceDocument = {
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            name: file.name,
+            size: file.size,
+            text: extracted.slice(0, MAX_DOCUMENT_TEXT),
+            truncated: extracted.length > MAX_DOCUMENT_TEXT
+        };
+        targetSubject.documents.unshift(sourceDocument);
+        targetSubject.activeDocumentId = sourceDocument.id;
+        saveState();
+        if (subject() === targetSubject) renderDocuments();
+
+        setBusy(true, 'Generating flashcards...');
+        const answer = await requestAI([
+            { role: 'system', content: 'Make concise, accurate active-recall flashcards grounded only in the supplied document. Return a JSON array of objects with term and definition string fields. Create 8 to 12 useful cards.' },
+            { role: 'user', content: documentContext(sourceDocument) }
+        ], 250, { expectJson: true, targetSubject });
+        const cards = extractJsonArray(answer, 'cards');
+        if (!cards.length || cards.some(item => !item.term || !item.definition)) {
+            throw new Error('The AI returned invalid flashcards. Try generating the deck again.');
+        }
+        addFlashcardDeck(targetSubject, sourceDocument, cards);
+        showToast(`${cards.length} flashcards created from ${file.name}.`);
+    } catch (error) {
+        console.error('Could not generate flashcards from the uploaded document:', error);
+        showToast(error.message || 'Could not process this document.');
+    } finally {
+        setBusy(false);
+    }
 }
 
 function initFlashcards() {
     const card = document.getElementById('flashcard-interactive-el');
-    card.addEventListener('click', () => card.classList.toggle('flipped'));
+    const uploadInput = document.getElementById('flashcard-upload-input');
+    const uploadButton = document.getElementById('flashcard-upload-btn');
+    const createButton = document.getElementById('create-deck-btn');
+    const uploadStatus = document.getElementById('flashcard-upload-status');
+    let isBusy = false;
+    const setBusy = (busy, message = 'Generating flashcards...') => {
+        isBusy = busy;
+        uploadButton.disabled = busy;
+        createButton.disabled = busy;
+        uploadStatus.classList.toggle('hidden', !busy);
+        uploadStatus.querySelector('span:last-child').textContent = message;
+    };
+    const startUpload = () => {
+        if (!isBusy) uploadInput.click();
+    };
+
+    card.addEventListener('click', () => {
+        if (isBusy) return;
+        if (!activeFlashcardCards().length) startUpload();
+        else card.classList.toggle('flipped');
+    });
+    card.addEventListener('keydown', event => {
+        if ((event.key === 'Enter' || event.key === ' ') && !activeFlashcardCards().length) {
+            event.preventDefault();
+            startUpload();
+        }
+    });
+    uploadButton.addEventListener('click', startUpload);
+    uploadInput.addEventListener('change', () => {
+        const file = uploadInput.files[0];
+        uploadInput.value = '';
+        if (file) void handleFlashcardUpload(file, setBusy);
+    });
     document.getElementById('card-btn-next').addEventListener('click', () => renderCardAt((window.aetherCardIndex || 0) + 1));
     document.getElementById('card-btn-prev').addEventListener('click', () => renderCardAt((window.aetherCardIndex || 0) - 1));
     document.querySelectorAll('.btn-grade').forEach(button => button.addEventListener('click', () => {
@@ -1044,32 +1252,27 @@ function initFlashcards() {
         renderCardAt(window.aetherCardIndex || 0);
         if (grade === 'easy') renderCardAt((window.aetherCardIndex || 0) + 1);
     }));
-    document.getElementById('create-deck-btn').addEventListener('click', async event => {
-        const button = event.currentTarget;
+    createButton.addEventListener('click', async () => {
         const targetSubject = subject();
-        const doc = targetSubject.documents[0];
-        if (!doc) return showToast('Upload a document before creating flashcards.');
-        button.disabled = true;
-        const original = button.innerHTML;
-        button.innerHTML = '<span class="spinner" style="width:16px;height:16px"></span> Creating…';
+        const sourceDocument = targetSubject.documents.find(doc => doc.id === targetSubject.activeDocumentId)
+            || targetSubject.documents[0];
+        if (!sourceDocument) return showToast('Upload a document before creating flashcards.');
+        setBusy(true);
         try {
             const answer = await requestAI([
-                { role: 'system', content: 'Make concise active-recall flashcards from the source. Return only a JSON array of objects with term and definition fields. Create 8 to 12 useful cards.' },
-                { role: 'user', content: documentContext(doc) }
-            ], 250, { expectJson: true });
+                { role: 'system', content: 'Make concise, accurate active-recall flashcards grounded only in the supplied document. Return a JSON array of objects with term and definition string fields. Create 8 to 12 useful cards.' },
+                { role: 'user', content: documentContext(sourceDocument) }
+            ], 250, { expectJson: true, targetSubject });
             const cards = extractJsonArray(answer, 'cards');
-            if (!cards.length || cards.some(item => !item.term || !item.definition)) throw new Error('The AI returned invalid flashcards. Try again.');
-            targetSubject.flashcards = cards;
-            window.aetherCardIndex = 0;
-            saveState();
-            if (subject() === targetSubject) renderFlashcards();
+            if (!cards.length || cards.some(item => !item.term || !item.definition)) {
+                throw new Error('The AI returned invalid flashcards. Try again.');
+            }
+            addFlashcardDeck(targetSubject, sourceDocument, cards);
             showToast(`${cards.length} flashcards created.`);
         } catch (error) {
             showToast(error.message);
         } finally {
-            button.disabled = false;
-            button.innerHTML = original;
-            renderIcons();
+            setBusy(false);
         }
     });
 }

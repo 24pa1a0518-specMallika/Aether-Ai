@@ -2919,6 +2919,49 @@ input:checked + .slider:before {
     height: 16px;
 }
 
+.deck-builder-cta {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.deck-builder-cta .btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 10px 6px;
+    font-size: 0.74rem;
+    white-space: nowrap;
+}
+
+.deck-builder-cta .btn i {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+}
+
+.flashcard-upload-status {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+    min-height: 28px;
+}
+
+.flashcard-upload-status .spinner {
+    width: 18px;
+    height: 18px;
+    border-width: 2px;
+}
+
+.flashcard-flip-wrapper.upload-placeholder .card-main-text {
+    color: var(--accent-hover);
+}
+
 /* Card Player Panel */
 .play-pane {
     align-items: center;
